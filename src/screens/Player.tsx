@@ -354,6 +354,7 @@ export function Player({
                 key={q.song.id + i}
                 className="queue-row"
                 data-current={i === snap.index}
+                data-tv-primary={i === snap.index ? '' : undefined}
                 onClick={() => {
                   player.jumpTo(i)
                   setQueueOpen(false)
@@ -380,7 +381,7 @@ export function Player({
           onClose={() => setExitOpen(false)}
         >
           <div style={{ display: 'flex', flexDirection: 'column', gap: 10, marginTop: 8 }}>
-            <button className="btn btn-lime btn-lg btn-block" onClick={() => setExitOpen(false)}>
+            <button className="btn btn-lime btn-lg btn-block" data-tv-primary onClick={() => setExitOpen(false)}>
               Keep playing
             </button>
             <button

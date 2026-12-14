@@ -47,11 +47,12 @@ export function VibeSheet({
       <div className="sheet-section">
         <span className="eyebrow">Where in the night</span>
         <div className="vibe-list">
-          {VIBES.map((v) => (
+          {VIBES.map((v, i) => (
             <button
               key={v.id}
               className="vibe-row"
               data-on={draft.time === v.id}
+              data-tv-primary={i === 0 ? '' : undefined}
               onClick={() => setDraft((d) => ({ ...d, time: v.id as VibeId }))}
             >
               <span className="vibe-text">
@@ -127,7 +128,7 @@ export function SetsSheet({
       onClose={onClose}
       footer={
         canSave && answers ? (
-          <button className="btn btn-lime btn-block" onClick={onSave}>
+          <button className="btn btn-lime btn-block" data-tv-primary onClick={onSave}>
             <SaveIcon style={{ width: 16, height: 16 }} /> Save this set
           </button>
         ) : undefined

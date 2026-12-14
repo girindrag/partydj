@@ -14,14 +14,19 @@ export function Sheet({ title, subtitle, onClose, children, footer }: SheetProps
   const sheetRef = useRef<HTMLDivElement>(null)
   const closeRef = useRef<HTMLButtonElement>(null)
   const restoreRef = useRef<HTMLElement | null>(null)
+  const onCloseRef = useRef(onClose)
+  onCloseRef.current = onClose
 
   useEffect(() => {
     restoreRef.current = document.activeElement as HTMLElement | null
-    if (document.documentElement.classList.contains('tv')) closeRef.current?.focus()
+    if (document.documentElement.classList.contains('tv')) {
+      const primary = sheetRef.current?.querySelector<HTMLElement>('[data-tv-primary]')
+      ;(primary ?? closeRef.current)?.focus()
+    }
 
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
-        onClose()
+        onCloseRef.current()
         return
       }
       if (e.key !== 'Tab' || !sheetRef.current) return
@@ -48,10 +53,10 @@ export function Sheet({ title, subtitle, onClose, children, footer }: SheetProps
       document.body.style.overflow = prev
       restoreRef.current?.focus?.()
     }
-  }, [onClose])
+  }, [])
 
   return createPortal(
-    <div className="sheet-backdrop" role="presentation" onPointerDown={(e) => e.target === e.currentTarget && onClose()}>
+    <div className="sheet-backdrop" role="presentation" onPointerDown={(e) => e.target === e.currentTarget && onCloseRef.current()}>
       <div className="sheet" role="dialog" aria-modal="true" aria-label={title} ref={sheetRef} tabIndex={-1}>
         <div className="sheet-handle" />
         <div className="sheet-head">
@@ -59,7 +64,7 @@ export function Sheet({ title, subtitle, onClose, children, footer }: SheetProps
             <h2 className="h2">{title}</h2>
             {subtitle && <p className="sheet-sub">{subtitle}</p>}
           </div>
-          <button className="icon-btn" ref={closeRef} onClick={onClose} aria-label="Close">
+          <button className="icon-btn" ref={closeRef} onClick={() => onCloseRef.current()} aria-label="Close">
             <CloseIcon />
           </button>
         </div>
