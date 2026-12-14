@@ -7,7 +7,7 @@ export default defineConfig({
   plugins: [
     react(),
     VitePWA({
-      registerType: 'prompt',
+      registerType: 'autoUpdate',
       includeAssets: ['icons/*.png', 'fonts/*.woff2', 'fonts/fonts.css'],
       manifest: {
         id: '/partydj/',
@@ -39,6 +39,7 @@ export default defineConfig({
         globPatterns: ['**/*.{js,css,html,woff2,png,svg,json}'],
         navigateFallback: '/partydj/index.html',
         cleanupOutdatedCaches: true,
+        skipWaiting: true,
         clientsClaim: true,
         runtimeCaching: [
           {

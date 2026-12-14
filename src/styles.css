@@ -4109,24 +4109,58 @@ html.tv .nx-cta-play svg {
 
 .splash-auth-btn {
   position: relative;
+  overflow: hidden;
   z-index: 30;
   gap: 7px;
-  color: #ffffff;
-  font-weight: 700;
+  color: #09090b;
+  font-weight: 800;
   cursor: pointer;
-  border: 1.5px solid transparent;
-  background:
-    linear-gradient(#121316, #121316) padding-box,
-    linear-gradient(120deg, #4285f4, #34a853, #fbbc05, #ea4335, #d9ff3a, #4285f4) border-box;
-  background-size: 100% 100%, 260% 260%;
-  box-shadow: 0 0 18px rgba(66, 133, 244, 0.32), 0 0 14px rgba(217, 255, 58, 0.16);
-  animation: authRainbowShift 4.5s linear infinite;
+  border: 1.5px solid rgba(255, 255, 255, 0.38);
+  background: linear-gradient(
+    115deg,
+    #4285f4 0%,
+    #34a853 20%,
+    #d9ff3a 42%,
+    #fbbc05 64%,
+    #ea4335 84%,
+    #4285f4 100%
+  );
+  background-size: 280% 280%;
+  box-shadow: 0 0 18px rgba(66, 133, 244, 0.36), 0 0 14px rgba(217, 255, 58, 0.28);
+  animation: authRainbowShift 4.5s ease-in-out infinite;
   transition: transform 0.14s ease, box-shadow 0.2s ease;
+}
+
+.splash-auth-btn::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    105deg,
+    transparent 20%,
+    rgba(255, 255, 255, 0.45) 48%,
+    transparent 74%
+  );
+  transform: translateX(-120%);
+  animation: authShineSweep 3s ease-in-out infinite;
+  pointer-events: none;
+}
+
+.splash-auth-btn.is-signed-in {
+  color: var(--text);
+  border: 1.5px solid var(--line-strong);
+  background: rgba(255, 255, 255, 0.06);
+  box-shadow: none;
+  animation: none;
+}
+
+.splash-auth-btn.is-signed-in::after {
+  display: none;
 }
 
 .splash-auth-btn:hover {
   transform: translateY(-1px);
-  box-shadow: 0 0 22px rgba(217, 255, 58, 0.42), 0 0 18px rgba(66, 133, 244, 0.42);
+  box-shadow: 0 0 24px rgba(217, 255, 58, 0.48), 0 0 20px rgba(66, 133, 244, 0.48);
 }
 
 .splash-auth-btn:active {
@@ -4134,12 +4168,13 @@ html.tv .nx-cta-play svg {
 }
 
 .splash-auth-g {
-  width: 9px;
-  height: 9px;
+  width: 11px;
+  height: 11px;
   border-radius: 999px;
   background: conic-gradient(#ea4335 0 90deg, #4285f4 90deg 180deg, #34a853 180deg 270deg, #fbbc05 270deg 360deg);
+  border: 1.5px solid #ffffff;
   flex-shrink: 0;
-  box-shadow: 0 0 8px rgba(255, 255, 255, 0.45);
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.35);
 }
 
 @keyframes authRainbowShift {
