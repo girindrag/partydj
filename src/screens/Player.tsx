@@ -112,6 +112,9 @@ export function Player({
         player.next()
       } else if (e.key === 'ArrowLeft' && e.shiftKey) {
         player.prev()
+      } else if (e.key === 'Escape' && !document.querySelector('.sheet')) {
+        e.preventDefault()
+        setExitOpen(true)
       }
     }
     window.addEventListener('keydown', onKey)

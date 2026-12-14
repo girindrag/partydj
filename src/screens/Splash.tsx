@@ -54,7 +54,7 @@ export function Splash({
       <div className="wrap" style={{ display: 'flex', flexDirection: 'column', flex: 1 }}>
         <div className="splash-top">
           <span className="eyebrow" style={{ letterSpacing: '0.24em' }}>
-            PARTY DJ · {new Date().getFullYear()}
+            PARTY DJ
           </span>
           <div className="splash-top-right">
             <span className="pill" style={{ gap: 7 }}>
