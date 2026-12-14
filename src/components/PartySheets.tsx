@@ -25,7 +25,7 @@ export function VibeSheet({
       const has = d.languages.includes(id)
       if (has && d.languages.length === 1) return d
       const languages = has ? d.languages.filter((x) => x !== id) : [...d.languages, id]
-      return { ...d, languages, subs: d.subs.filter((s) => languages.includes(s.split(':')[0])) }
+      return { ...d, languages, subs: [] }
     })
   }
 

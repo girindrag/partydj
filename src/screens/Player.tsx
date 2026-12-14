@@ -151,27 +151,11 @@ export function Player({
           </button>
 
           <div className="nx-top-right">
-            <button
-              className="nx-time-pill"
-              onClick={snap.needsTap ? player.resume : player.toggle}
-              aria-label={snap.playing ? 'Pause' : 'Play'}
-            >
-              <span className="nx-time-icon" aria-hidden>
-                {snap.buffering && !snap.playing ? (
-                  <svg viewBox="0 0 24 24" className="spin-icon">
-                    <circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" strokeOpacity="0.25" strokeWidth="3" />
-                    <path d="M12 3a9 9 0 0 1 9 9" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" />
-                  </svg>
-                ) : snap.playing ? (
-                  <PauseIcon />
-                ) : (
-                  <PlayIcon />
-                )}
-              </span>
+            <div className="nx-time-pill" aria-label="Track time">
               <span className="mono">
                 {fmtTime(pos)} / {fmtTime(totalDur)}
               </span>
-            </button>
+            </div>
 
             <button className="nx-circle-btn" onClick={onSave} aria-label="Save set">
               <SaveIcon />
@@ -299,10 +283,28 @@ export function Player({
           </div>
         </div>
 
-        {/* Bottom Giant Dual Action Buttons */}
+        {/* Bottom Action Buttons: SKIP · PLAY/PAUSE · PLAY FULL */}
         <div className="nx-actions">
-          <button className="nx-cta-skip" onClick={player.next} data-tv-primary>
+          <button className="nx-cta-skip" onClick={player.next}>
             SKIP
+          </button>
+          <button
+            className="nx-cta-play"
+            data-tv-primary
+            data-playing={snap.playing}
+            onClick={snap.needsTap ? player.resume : player.toggle}
+            aria-label={snap.playing ? 'Pause' : 'Play'}
+          >
+            {snap.buffering && !snap.playing ? (
+              <svg viewBox="0 0 24 24" className="spin-icon" aria-hidden>
+                <circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" strokeOpacity="0.25" strokeWidth="3" />
+                <path d="M12 3a9 9 0 0 1 9 9" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" />
+              </svg>
+            ) : snap.playing ? (
+              <PauseIcon />
+            ) : (
+              <PlayIcon />
+            )}
           </button>
           <button
             className="nx-cta-full"

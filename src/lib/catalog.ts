@@ -175,10 +175,13 @@ export function poolFor(answers: Answers, opts: BuildOptions = {}): Song[] {
   let pool = SONGS.filter(
     (s) => langs.has(s.language) && (subs.length ? s.subs.some((x) => subs.includes(x)) : true),
   )
-  if (pool.length < (opts.size ?? 30) * 1.6) {
+  if (subs.length && pool.length < Math.min(opts.size ?? 30, 8)) {
     pool = SONGS.filter((s) => langs.has(s.language))
   }
-  if (pool.length < 8) pool = SONGS.slice()
+  if (!pool.length) {
+    pool = SONGS.filter((s) => langs.has(s.language))
+  }
+  if (!pool.length) pool = SONGS.slice()
   return pool
 }
 

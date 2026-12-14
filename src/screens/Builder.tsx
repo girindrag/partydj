@@ -52,10 +52,12 @@ export function Builder({ initial, onSubmit, onClose }: BuilderProps) {
       const has = a.languages.includes(id)
       if (has && a.languages.length === 1) return a
       const languages = has ? a.languages.filter((x) => x !== id) : [...a.languages, id]
+      const validArtists = new Set(artistsFor(languages, 200))
       return {
         ...a,
         languages,
-        subs: a.subs.filter((s) => languages.includes(s.split(':')[0])),
+        subs: [],
+        artists: a.artists.filter((name) => validArtists.has(name)),
       }
     })
   }
@@ -74,7 +76,12 @@ export function Builder({ initial, onSubmit, onClose }: BuilderProps) {
       setStep(step + 1)
       return
     }
-    onSubmit(answers)
+    const validArtists = new Set(artistsFor(answers.languages, 200))
+    onSubmit({
+      ...answers,
+      subs: [],
+      artists: answers.artists.filter((name) => validArtists.has(name)),
+    })
   }
 
   const back = () => {
