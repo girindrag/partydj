@@ -1,0 +1,67 @@
+name: Auto-Update YouTube Song Catalog
+
+on:
+  schedule:
+    # Runs every Sunday at 03:00 UTC (~08:30 IST)
+    - cron: "0 3 * * 0"
+  workflow_dispatch:
+    inputs:
+      per_lang:
+        description: "Max new popular songs to add per language"
+        required: false
+        default: "3"
+
+permissions:
+  contents: write
+
+jobs:
+  update-songs:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Python & yt-dlp
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install yt-dlp
+        run: python3 -m pip install --upgrade yt-dlp
+
+      - name: Fetch latest popular embeddable YouTube hits
+        run: |
+          PER_LANG="${{ github.event.inputs.per_lang || '3' }}"
+          python3 scripts/update_catalog.py --per-lang "$PER_LANG"
+
+      - name: Check for catalog changes
+        id: changes
+        run: |
+          if git diff --quiet src/data/songs.json; then
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Setup pnpm & verify build
+        if: steps.changes.outputs.changed == 'true'
+        uses: pnpm/action-setup@v4
+        with:
+          version: 9
+      - name: Setup Node.js
+        if: steps.changes.outputs.changed == 'true'
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: "pnpm"
+      - name: Typecheck & Vite build
+        if: steps.changes.outputs.changed == 'true'
+        run: pnpm install --frozen-lockfile && pnpm build
+
+      - name: Commit & push updated songs.json
+        if: steps.changes.outputs.changed == 'true'
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add src/data/songs.json
+          git commit -m "chore(catalog): auto-add popular latest YouTube songs"
+          git push origin main
