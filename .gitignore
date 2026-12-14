@@ -1,0 +1,12 @@
+node_modules/
+dist/
+*.log
+.DS_Store
+raw_songs*.jsonl
+harvest.py
+topup.py
+verify.mjs
+check2.mjs
+check3.mjs
+installcheck.mjs
+pwtest.mjs

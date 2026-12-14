@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#080808" />
+    <meta name="description" content="Party DJ reads the room and plays the set: Hindi and Punjabi party songs that start at the hook and blend into the next. Installable. Offline-ready." />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="apple-mobile-web-app-title" content="Party DJ" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta property="og:title" content="Party DJ · The room, read." />
+    <meta property="og:description" content="Pick the room. Party DJ builds the set — party songs that start at the hook and mix into the next." />
+    <meta property="og:type" content="website" />
+    <meta name="format-detection" content="telephone=no" />
+    <link rel="icon" href="./icons/favicon-32.png" type="image/png" sizes="32x32" />
+    <link rel="icon" href="./icons/icon-192.png" type="image/png" sizes="192x192" />
+    <link rel="apple-touch-icon" href="./icons/apple-touch-icon.png" />
+    <link rel="stylesheet" href="./fonts/fonts.css" />
+    <title>Party DJ · The room, read.</title>
+    <style>
+      html { background: #080808; }
+      body { margin: 0; background: #080808; color: #f4f1e8; }
+      #boot { position: fixed; inset: 0; display: grid; place-items: center; background: #080808; z-index: 9999; transition: opacity .4s ease; }
+      #boot span { font-family: Impact, "Arial Narrow", sans-serif; font-size: 13vw; white-space: nowrap; line-height: 1; color: #d9ff3a; letter-spacing: -.02em; }
+      #boot.gone { opacity: 0; pointer-events: none; }
+    </style>
+  </head>
+  <body>
+    <div id="boot" aria-hidden="true"><span>PARTY DJ</span></div>
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>
