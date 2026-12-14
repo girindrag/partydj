@@ -1,0 +1,93 @@
+import { useState } from 'react'
+import { isFirebaseConfigured, signInWithGoogle } from '../lib/firebase'
+import { Sheet } from './Sheet'
+
+interface LoginSheetProps {
+  afterFirstSet: boolean
+  onContinueGuest: () => void
+  onSignedIn: () => void
+  onClose: () => void
+}
+
+function GoogleMark() {
+  return (
+    <svg viewBox="0 0 24 24" style={{ width: 22, height: 22, flexShrink: 0 }} aria-hidden>
+      <path
+        fill="#4285F4"
+        d="M23.745 12.27c0-.7-.06-1.4-.19-2.07H12v4.51h6.6c-.29 1.52-1.14 2.82-2.4 3.68v3.05h3.88c2.27-2.09 3.665-5.17 3.665-9.17Z"
+      />
+      <path
+        fill="#34A853"
+        d="M12 24c3.3 0 6.08-1.09 8.1-2.96l-3.88-3.05c-1.09.73-2.48 1.16-4.22 1.16-3.25 0-6-2.19-6.98-5.14H1.02v3.14C3.04 21.15 7.21 24 12 24Z"
+      />
+      <path
+        fill="#FBBC05"
+        d="M5.02 14.01c-.25-.73-.39-1.51-.39-2.31s.14-1.58.39-2.31V6.25H1.02C.37 7.55 0 9.02 0 10.7s.37 3.15 1.02 4.45l4-3.14Z"
+      />
+      <path
+        fill="#EA4335"
+        d="M12 4.75c1.79 0 3.4.62 4.67 1.83l3.5-3.5C18.07 1.19 15.3 0 12 0 7.21 0 3.04 2.85 1.02 6.85l4 3.14C6 6.94 8.75 4.75 12 4.75Z"
+      />
+    </svg>
+  )
+}
+
+export function LoginSheet({ afterFirstSet, onContinueGuest, onSignedIn, onClose }: LoginSheetProps) {
+  const [busy, setBusy] = useState(false)
+  const [err, setErr] = useState<string | null>(null)
+
+  const handleGoogle = async () => {
+    setErr(null)
+    setBusy(true)
+    try {
+      const user = await signInWithGoogle()
+      if (user) onSignedIn()
+    } catch (e: unknown) {
+      const msg = (e as { message?: string })?.message ?? 'Could not sign in right now.'
+      setErr(msg)
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <Sheet title="" onClose={onClose}>
+      <div className="auth-gate">
+        <h2 className="auth-headline">
+          KEEP THE
+          <br />
+          PARTY GOING.
+        </h2>
+        <p className="auth-sub">
+          {afterFirstSet
+            ? 'Your first set was on us. Sign in to play more sets, save the ones you love and play them again anytime.'
+            : 'Sign in with Google to save your sets and keep playing across devices — or skip and keep playing as a guest.'}
+        </p>
+
+        {err && <div className="auth-err">{err}</div>}
+
+        {!isFirebaseConfigured && (
+          <div className="auth-err">
+            Google Sign-In is waiting for Firebase config keys (see <code>ADMIN_GUIDE.md</code>). You can continue as
+            guest below.
+          </div>
+        )}
+
+        <div className="auth-actions">
+          <button className="auth-google-btn" onClick={handleGoogle} disabled={busy}>
+            <GoogleMark />
+            <span>{busy ? 'SIGNING IN…' : 'CONTINUE WITH GOOGLE'}</span>
+          </button>
+
+          <button className="btn btn-ghost btn-block" onClick={onContinueGuest}>
+            Continue as guest
+          </button>
+        </div>
+
+        <p className="auth-footnote">
+          One tap. Party DJ only gets your name, email and photo. Sign-in is optional — you can continue as guest anytime.
+        </p>
+      </div>
+    </Sheet>
+  )
+}

@@ -39,7 +39,7 @@ export interface SavedSet {
   songs: string[]
 }
 
-export type Screen = 'splash' | 'build' | 'building' | 'ready' | 'player' | 'ended' | 'lists'
+export type Screen = 'splash' | 'build' | 'building' | 'ready' | 'player' | 'ended' | 'lists' | 'admin'
 
 export interface Option<T extends string> {
   id: T

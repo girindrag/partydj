@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import type { User } from 'firebase/auth'
 import { AVAILABLE_LANGUAGES, SONGS } from '../lib/catalog'
 import { fmtAgo } from '../lib/format'
 import { ArrowRight, DownloadIcon, PlayIcon } from '../components/Icons'
@@ -20,6 +21,11 @@ interface SplashProps {
   onSets: () => void
   onResume: () => void
   onInstall: () => void
+  onAuth?: () => void
+  onAdmin?: () => void
+  user?: User | null
+  isAdmin?: boolean
+  showWebAuth?: boolean
   installMode: 'native' | 'ios' | null
   resume: ResumeState | null
   online: boolean
@@ -32,6 +38,11 @@ export function Splash({
   onSets,
   onResume,
   onInstall,
+  onAuth,
+  onAdmin,
+  user,
+  isAdmin,
+  showWebAuth,
   installMode,
   resume,
   online,
@@ -57,6 +68,29 @@ export function Splash({
             PARTY DJ
           </span>
           <div className="splash-top-right">
+            {showWebAuth && isAdmin && onAdmin && (
+              <button className="pill pill-lime" onClick={onAdmin}>
+                Admin
+              </button>
+            )}
+            {showWebAuth && onAuth && (
+              <button className="pill" onClick={onAuth} style={{ gap: 7 }}>
+                {user ? (
+                  <>
+                    {user.photoURL && (
+                      <img
+                        src={user.photoURL}
+                        alt=""
+                        style={{ width: 16, height: 16, borderRadius: 999, objectFit: 'cover' }}
+                      />
+                    )}
+                    <span>{(user.displayName || user.email || 'Signed in').split(' ')[0]}</span>
+                  </>
+                ) : (
+                  <span>Sign in</span>
+                )}
+              </button>
+            )}
             <span className="pill" style={{ gap: 7 }}>
               <span className="brand-dot" style={{ width: 5, height: 5 }} />
               {online ? 'Ready' : 'Offline mode'}

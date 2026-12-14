@@ -8,6 +8,7 @@ const K = {
   resume: PREFIX + 'resume',
   volume: PREFIX + 'volume',
   installed: PREFIX + 'installed',
+  freePlays: PREFIX + 'free_plays',
 }
 
 function read<T>(key: string, fallback: T): T {
@@ -111,6 +112,17 @@ export function hasInstalledFlag(): boolean {
 
 export function setInstalledFlag() {
   write(K.installed, true)
+}
+
+export function getFreePlaysUsed(): number {
+  const n = read<number>(K.freePlays, 0)
+  return Number.isFinite(n) && n > 0 ? n : 0
+}
+
+export function incrementFreePlays(): number {
+  const next = getFreePlaysUsed() + 1
+  write(K.freePlays, next)
+  return next
 }
 
 export function uid(): string {

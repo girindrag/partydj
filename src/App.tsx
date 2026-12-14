@@ -1,13 +1,16 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { useRegisterSW } from 'virtual:pwa-register/react'
-import type { Answers, SavedSet, SetItem } from './types'
+import type { User } from 'firebase/auth'
+import type { Answers, SavedSet, Screen, SetItem } from './types'
 import { defaultAnswers, buildSet, setFromIds, setTitle } from './lib/catalog'
 import {
   addSavedSet,
   clearResume,
+  getFreePlaysUsed,
   getHistory,
   getResume,
   getSavedSets,
+  incrementFreePlays,
   loadAnswers,
   pushHistory,
   removeSavedSet,
@@ -16,6 +19,7 @@ import {
   uid,
   type ResumeState,
 } from './lib/storage'
+import { isAdminUser, logoutUser, recordSetPlayed, subscribeAuth } from './lib/firebase'
 import { decodeAnswers, shareUrl } from './lib/share'
 import { detectTv } from './lib/device'
 import { useSpatialNavigation } from './hooks/useSpatialNavigation'
@@ -27,19 +31,19 @@ import { Ready } from './screens/Ready'
 import { Player } from './screens/Player'
 import { Ended } from './screens/Ended'
 import { Lists } from './screens/Lists'
+import { AdminDashboard } from './screens/AdminDashboard'
 import { VibeSheet, SetsSheet, InstallSheet } from './components/PartySheets'
+import { LoginSheet } from './components/LoginSheet'
 
 interface BeforeInstallPromptEvent extends Event {
   prompt(): Promise<void>
   userChoice: Promise<{ outcome: 'accepted' | 'dismissed' }>
 }
 
-type SheetName = 'vibe' | 'sets' | 'install' | null
+type SheetName = 'vibe' | 'sets' | 'install' | 'login' | null
 
 export default function App() {
-  const [screen, setScreen] = useState<'splash' | 'build' | 'building' | 'ready' | 'player' | 'ended' | 'lists'>(
-    'splash',
-  )
+  const [screen, setScreen] = useState<Screen>('splash')
   const [answers, setAnswers] = useState<Answers>(() => loadAnswers(defaultAnswers()))
   const [queue, setQueue] = useState<SetItem[]>([])
   const [session, setSession] = useState(0)
@@ -61,11 +65,20 @@ export default function App() {
   const toastTimer = useRef<number | undefined>(undefined)
   const booted = useRef(false)
   const [tvMode] = useState(() => detectTv())
+  const [user, setUser] = useState<User | null>(null)
+  const [guestPassed, setGuestPassed] = useState(false)
+  const [pendingLaunch, setPendingLaunch] = useState<{ items: SetItem[]; a: Answers; index: number } | null>(null)
+  const [loginAfterFree, setLoginAfterFree] = useState(false)
 
   useSpatialNavigation()
 
   useEffect(() => {
     document.documentElement.classList.toggle('tv', tvMode)
+  }, [tvMode])
+
+  useEffect(() => {
+    if (tvMode) return
+    return subscribeAuth(setUser)
   }, [tvMode])
 
   useEffect(() => {
@@ -109,9 +122,10 @@ export default function App() {
         return
       }
     }
-    if (params.get('go') === 'build') setScreen('build')
+    if (!tvMode && params.get('admin') === '1') setScreen('admin')
+    else if (params.get('go') === 'build') setScreen('build')
     else if (params.get('go') === 'lists') setScreen('lists')
-  }, [])
+  }, [tvMode])
 
   /* ---------------- Install + connectivity ---------------- */
   useEffect(() => {
@@ -180,11 +194,15 @@ export default function App() {
     [notify],
   )
 
-  const launch = useCallback(
+  const commitLaunch = useCallback(
     (items: SetItem[], a: Answers, index = 0) => {
       if (!items.length) {
         notify('That set has no playable songs.')
         return
+      }
+      if (!tvMode) {
+        incrementFreePlays()
+        void recordSetPlayed(user, setTitle(a))
       }
       const ids = items.map((q) => q.song.id)
       pushHistory(ids)
@@ -205,7 +223,25 @@ export default function App() {
       setScreen('player')
       setSheet(null)
     },
-    [notify],
+    [notify, tvMode, user],
+  )
+
+  const launch = useCallback(
+    (items: SetItem[], a: Answers, index = 0) => {
+      if (!items.length) {
+        notify('That set has no playable songs.')
+        return
+      }
+      // Web only: 1st play is free; subsequent plays prompt optional login (not compulsory)
+      if (!tvMode && !user && !guestPassed && getFreePlaysUsed() >= 1) {
+        setPendingLaunch({ items, a, index })
+        setLoginAfterFree(true)
+        setSheet('login')
+        return
+      }
+      commitLaunch(items, a, index)
+    },
+    [notify, tvMode, user, guestPassed, commitLaunch],
   )
 
   const startParty = useCallback(() => launch(queue, answers, 0), [launch, queue, answers])
@@ -425,6 +461,9 @@ export default function App() {
     case 'lists':
       content = <Lists onPlay={playList} onBack={() => setScreen('splash')} />
       break
+    case 'admin':
+      content = !tvMode ? <AdminDashboard user={user} onBack={() => setScreen('splash')} /> : null
+      break
     default:
       content = (
         <Splash
@@ -433,6 +472,18 @@ export default function App() {
           onSets={() => setSheet('sets')}
           onResume={resumeSet}
           onInstall={showInstall}
+          showWebAuth={!tvMode}
+          user={user}
+          isAdmin={!tvMode && isAdminUser(user)}
+          onAuth={() => {
+            if (user) {
+              void logoutUser().then(() => notify('Signed out.'))
+            } else {
+              setLoginAfterFree(false)
+              setSheet('login')
+            }
+          }}
+          onAdmin={() => setScreen('admin')}
           installMode={installMode}
           resume={resume}
           online={online}
@@ -462,6 +513,34 @@ export default function App() {
       )}
 
       {sheet === 'install' && <InstallSheet onInstall={install} onClose={() => setSheet(null)} />}
+
+      {!tvMode && sheet === 'login' && (
+        <LoginSheet
+          afterFirstSet={loginAfterFree}
+          onContinueGuest={() => {
+            setGuestPassed(true)
+            setSheet(null)
+            if (pendingLaunch) {
+              const p = pendingLaunch
+              setPendingLaunch(null)
+              commitLaunch(p.items, p.a, p.index)
+            }
+          }}
+          onSignedIn={() => {
+            setSheet(null)
+            notify('Signed in.')
+            if (pendingLaunch) {
+              const p = pendingLaunch
+              setPendingLaunch(null)
+              commitLaunch(p.items, p.a, p.index)
+            }
+          }}
+          onClose={() => {
+            setPendingLaunch(null)
+            setSheet(null)
+          }}
+        />
+      )}
 
       {toast && <div className="error-toast">{toast}</div>}
 
