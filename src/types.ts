@@ -41,6 +41,21 @@ export interface SavedSet {
 
 export type Screen = 'splash' | 'build' | 'building' | 'ready' | 'player' | 'ended' | 'lists' | 'admin'
 
+export type TurntableTheme = 'obsidian' | 'gold' | 'crimson' | 'ice'
+export type CrossfadeSeconds = 2 | 6 | 10 | 12
+export type HookDurationChoice = 35 | 55 | 90
+export type MegaSetSize = 30 | 60 | 100
+
+export interface MemberData {
+  favorites: string[]
+  banned: string[]
+  savedSets: SavedSet[]
+  partyHistory: SavedSet[]
+  theme: TurntableTheme
+  crossfadeSec: CrossfadeSeconds
+  hookLengthSec: HookDurationChoice
+}
+
 export interface Option<T extends string> {
   id: T
   label: string

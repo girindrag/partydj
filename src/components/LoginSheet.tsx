@@ -9,6 +9,14 @@ interface LoginSheetProps {
   onClose: () => void
 }
 
+const PRO_PERKS = [
+  { icon: '☁️', title: 'Cloud Sync & Favorites Vault', desc: 'Save liked songs & sync sets across phone, tablet & desktop' },
+  { icon: '🎛️', title: 'Pro DJ Crossfade & Hook Cut', desc: 'Customize 2s–12s blends and 35s / 55s / 90s hook lengths' },
+  { icon: '🎚️', title: 'Live Booth Queue + Search & Ban', desc: 'Search 2,171+ songs, reorder Play Next & mute tracks forever' },
+  { icon: '💿', title: 'Custom Vinyl Turntable Editions', desc: 'Unlock 24K Gold, Crimson Vinyl & Cyber Ice decks' },
+  { icon: '🔥', title: '100-Song Mega-Sets & Replay', desc: 'Build 60–100 song all-night parties & replay past sets' },
+]
+
 function GoogleMark() {
   return (
     <svg viewBox="0 0 24 24" style={{ width: 22, height: 22, flexShrink: 0 }} aria-hidden>
@@ -60,9 +68,21 @@ export function LoginSheet({ afterFirstSet, onContinueGuest, onSignedIn, onClose
         </h2>
         <p className="auth-sub">
           {afterFirstSet
-            ? 'Your first set was on us. Sign in to play more sets, save the ones you love and play them again anytime.'
-            : 'Sign in with Google to save your sets and keep playing across devices — or skip and keep playing as a guest.'}
+            ? 'Your first set was on us. Sign in with Google to unlock 5 Pro DJ features — or continue as guest for standard play.'
+            : 'Sign in once with Google to unlock all 5 exclusive Pro DJ features free:'}
         </p>
+
+        <div className="auth-perks" aria-label="Google sign-in exclusive features">
+          {PRO_PERKS.map((p) => (
+            <div className="auth-perk-row" key={p.title}>
+              <span className="auth-perk-ico" aria-hidden>{p.icon}</span>
+              <div className="auth-perk-copy">
+                <div className="auth-perk-title">{p.title}</div>
+                <div className="auth-perk-desc">{p.desc}</div>
+              </div>
+            </div>
+          ))}
+        </div>
 
         {err && <div className="auth-err">{err}</div>}
 

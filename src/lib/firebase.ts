@@ -26,6 +26,7 @@ import {
   type Firestore,
   type Timestamp,
 } from 'firebase/firestore'
+import type { MemberData } from '../types'
 
 const firebaseConfig = {
   apiKey: import.meta.env.VITE_FIREBASE_API_KEY ?? '',
@@ -262,4 +263,36 @@ export async function fetchAdminDashboardData(): Promise<{
   })
 
   return { users, events }
+}
+
+export async function fetchMemberData(user: User): Promise<Partial<MemberData> | null> {
+  const fb = ensureFirebase()
+  if (!fb) return null
+  try {
+    const snap = await getDoc(doc(fb.db, 'users', user.uid))
+    if (!snap.exists()) return null
+    const raw = snap.data().memberData
+    if (!raw || typeof raw !== 'object') return null
+    return raw as Partial<MemberData>
+  } catch {
+    return null
+  }
+}
+
+export async function saveMemberDataCloud(user: User | null, data: MemberData): Promise<void> {
+  if (!user) return
+  const fb = ensureFirebase()
+  if (!fb) return
+  try {
+    await setDoc(
+      doc(fb.db, 'users', user.uid),
+      {
+        memberData: data,
+        memberUpdatedAt: serverTimestamp(),
+      },
+      { merge: true },
+    )
+  } catch {
+    /* ignore offline cloud sync error; local cache remains active */
+  }
 }

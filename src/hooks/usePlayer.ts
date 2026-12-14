@@ -20,6 +20,8 @@ const EMPTY: EngineSnapshot = {
 interface Options {
   autoStart?: boolean
   startAt?: number
+  crossfadeSec?: number
+  hookLengthSec?: number
   onFinish: () => void
 }
 
@@ -40,6 +42,8 @@ export function usePlayer(queue: SetItem[], opts: Options) {
       volume: loadVolume(),
       onFinish: () => onFinishRef.current(),
     })
+    if (opts.crossfadeSec) engine.setCrossfadeSeconds(opts.crossfadeSec)
+    if (opts.hookLengthSec) engine.setHookDuration(opts.hookLengthSec)
     engineRef.current = engine
     const unsub = engine.subscribe(setSnap)
     if (opts.autoStart && !startedRef.current && queue.length) {
@@ -77,6 +81,18 @@ export function usePlayer(queue: SetItem[], opts: Options) {
   const replaceQueue = useCallback((items: SetItem[], index = 0) => {
     void engineRef.current?.replaceQueue(items, index)
   }, [])
+
+  const updateQueuePreservingCurrent = useCallback((items: SetItem[], index: number) => {
+    engineRef.current?.updateQueuePreservingCurrent(items, index)
+  }, [])
+
+  useEffect(() => {
+    if (opts.crossfadeSec) engineRef.current?.setCrossfadeSeconds(opts.crossfadeSec)
+  }, [opts.crossfadeSec])
+
+  useEffect(() => {
+    engineRef.current?.setHookDuration(opts.hookLengthSec ?? null)
+  }, [opts.hookLengthSec])
 
   /* Media Session — lock screen / hardware keys */
   const current = queue[snap.index]
@@ -187,5 +203,6 @@ export function usePlayer(queue: SetItem[], opts: Options) {
     setVolume,
     togglePlayFull,
     replaceQueue,
+    updateQueuePreservingCurrent,
   }
 }

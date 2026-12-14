@@ -1,10 +1,12 @@
 import { useRef, useState } from 'react'
+import type { TurntableTheme } from '../types'
 import { fmtTime } from '../lib/format'
 
 interface TurntableDeckProps {
   title: string
   artist: string
   videoId?: string
+  theme?: TurntableTheme
   playing: boolean
   buffering: boolean
   crossfading: boolean
@@ -15,6 +17,44 @@ interface TurntableDeckProps {
   totalDur: number
   onSeek: (seconds: number) => void
   onTogglePlay: () => void
+}
+
+const THEME_PALETTES: Record<
+  TurntableTheme,
+  { accent: string; rim0: string; rim1: string; vinyl0: string; vinyl1: string; glow: string }
+> = {
+  obsidian: {
+    accent: '#d9ff3a',
+    rim0: '#35383f',
+    rim1: '#1c1e22',
+    vinyl0: '#26282c',
+    vinyl1: '#0a0b0c',
+    glow: 'rgba(217,255,58,0.28)',
+  },
+  gold: {
+    accent: '#f5c451',
+    rim0: '#755618',
+    rim1: '#2b2009',
+    vinyl0: '#292218',
+    vinyl1: '#0c0a07',
+    glow: 'rgba(245,196,81,0.32)',
+  },
+  crimson: {
+    accent: '#ff4d6d',
+    rim0: '#4a1b26',
+    rim1: '#1b0a0e',
+    vinyl0: '#5a1628',
+    vinyl1: '#18050b',
+    glow: 'rgba(255,77,109,0.32)',
+  },
+  ice: {
+    accent: '#38e8ff',
+    rim0: '#2e4a5e',
+    rim1: '#111d26',
+    vinyl0: '#172531',
+    vinyl1: '#080e14',
+    glow: 'rgba(56,232,255,0.3)',
+  },
 }
 
 function clamp(n: number, min: number, max: number) {
@@ -38,6 +78,7 @@ export function TurntableDeck({
   title,
   artist,
   videoId,
+  theme = 'obsidian',
   playing,
   buffering,
   crossfading,
@@ -49,6 +90,7 @@ export function TurntableDeck({
   onSeek,
   onTogglePlay,
 }: TurntableDeckProps) {
+  const palette = THEME_PALETTES[theme]
   const seekRef = useRef<HTMLDivElement | null>(null)
   const [dragging, setDragging] = useState(false)
 
@@ -100,14 +142,14 @@ export function TurntableDeck({
               <stop offset="100%" stopColor="#090a0c" />
             </linearGradient>
             <radialGradient id="ttPlatterRim" cx="42%" cy="35%" r="65%">
-              <stop offset="0%" stopColor="#35383f" />
-              <stop offset="65%" stopColor="#1c1e22" />
+              <stop offset="0%" stopColor={palette.rim0} />
+              <stop offset="65%" stopColor={palette.rim1} />
               <stop offset="100%" stopColor="#0c0d0f" />
             </radialGradient>
             <radialGradient id="ttVinylMat" cx="45%" cy="38%" r="62%">
-              <stop offset="0%" stopColor="#26282c" />
-              <stop offset="55%" stopColor="#141517" />
-              <stop offset="100%" stopColor="#0a0b0c" />
+              <stop offset="0%" stopColor={palette.vinyl0} />
+              <stop offset="55%" stopColor={palette.vinyl1} />
+              <stop offset="100%" stopColor="#08090b" />
             </radialGradient>
             <linearGradient id="ttBrass" x1="0" y1="0" x2="1" y2="1">
               <stop offset="0%" stopColor="#fff2b8" />
@@ -183,7 +225,7 @@ export function TurntableDeck({
               <circle cx="185" cy="144" r="106" fill="url(#ttSheen)" />
 
               {/* Center Artwork Label */}
-              <circle cx="185" cy="144" r="35" fill="#131417" stroke="rgba(217,255,58,0.32)" strokeWidth="1.5" />
+              <circle cx="185" cy="144" r="35" fill="#131417" stroke={palette.glow} strokeWidth="1.5" />
               {thumbUrl ? (
                 <image
                   href={thumbUrl}
@@ -212,7 +254,7 @@ export function TurntableDeck({
               <path
                 d={arcPath(185, 144, arcRadius, arcStartDeg, activeSweep)}
                 fill="none"
-                stroke="var(--lime)"
+                stroke={palette.accent}
                 strokeWidth="4.5"
                 strokeLinecap="round"
               />
@@ -249,15 +291,15 @@ export function TurntableDeck({
             <path d="M -21 0 L -21 10 A 21 12 0 0 0 21 10 L 21 0 Z" fill="#17191d" stroke="rgba(255,255,255,0.14)" strokeWidth="1" />
             <ellipse cx="0" cy="0" rx="21" ry="12" fill="#25282e" stroke="rgba(255,255,255,0.22)" strokeWidth="1.2" />
             <g transform={`rotate(${knobAngle}) scale(1, 0.58)`}>
-              <circle cx="0" cy="-12" r="2.8" fill={playing ? '#d9ff3a' : '#f4f1e8'} />
+              <circle cx="0" cy="-12" r="2.8" fill={playing ? palette.accent : '#f4f1e8'} />
             </g>
           </g>
 
           {/* Minimalist Party DJ Deck Badge */}
-          <g transform="translate(388, 122)" opacity="0.72">
-            <circle cx="0" cy="0" r="10.5" fill="none" stroke="rgba(217,255,58,0.55)" strokeWidth="1.2" />
+          <g transform="translate(388, 122)" opacity="0.82">
+            <circle cx="0" cy="0" r="10.5" fill="none" stroke={palette.glow} strokeWidth="1.3" />
             <circle cx="0" cy="0" r="4" fill="none" stroke="rgba(244,241,232,0.75)" strokeWidth="1.2" />
-            <circle cx="0" cy="0" r="1.4" fill="#d9ff3a" />
+            <circle cx="0" cy="0" r="1.6" fill={palette.accent} />
           </g>
 
           {/* Top-Right Tonearm Gimbal */}
@@ -304,8 +346,8 @@ export function TurntableDeck({
             <g transform="translate(293, 173) rotate(42)">
               <rect x="-6.5" y="-4" width="13" height="23" rx="2.5" fill="#181a1f" stroke="rgba(255,255,255,0.28)" strokeWidth="1" />
               <path d="M 6.5 3 L 15 0" stroke="rgba(255,255,255,0.45)" strokeWidth="1.6" strokeLinecap="round" />
-              {playing && <circle cx="0" cy="20" r="6" fill="rgba(217,255,58,0.25)" className="tt-needle-pulse" />}
-              <circle cx="0" cy="20" r="2.6" fill={playing ? '#d9ff3a' : '#9c9a92'} />
+              {playing && <circle cx="0" cy="20" r="6" fill={palette.glow} className="tt-needle-pulse" />}
+              <circle cx="0" cy="20" r="2.6" fill={playing ? palette.accent : '#9c9a92'} />
             </g>
           </g>
         </svg>
@@ -350,7 +392,7 @@ export function TurntableDeck({
       </div>
 
       <div className="tt-meta-bar">
-        <span className="nx-hook-range">
+        <span className="nx-hook-range" style={{ color: palette.accent }}>
           {playFull ? `FULL · ${fmtTime(0)}–${fmtTime(totalDur)}` : `HOOK · ${fmtTime(hookStart)}–${fmtTime(hookEnd)}`}
         </span>
         <span className="tt-hint">

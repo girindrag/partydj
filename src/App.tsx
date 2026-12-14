@@ -1,7 +1,18 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { useRegisterSW } from 'virtual:pwa-register/react'
 import type { User } from 'firebase/auth'
-import type { Answers, SavedSet, Screen, SetItem } from './types'
+import type {
+  Answers,
+  CrossfadeSeconds,
+  HookDurationChoice,
+  MegaSetSize,
+  MemberData,
+  SavedSet,
+  Screen,
+  SetItem,
+  Song,
+  TurntableTheme,
+} from './types'
 import { defaultAnswers, buildSet, setFromIds, setTitle } from './lib/catalog'
 import {
   addSavedSet,
@@ -13,15 +24,24 @@ import {
   hasSeenLoginPrompt,
   incrementFreePlays,
   loadAnswers,
+  loadMemberData,
   markLoginPromptSeen,
   pushHistory,
   removeSavedSet,
   saveAnswers,
+  saveMemberDataLocal,
   saveResume,
   uid,
   type ResumeState,
 } from './lib/storage'
-import { isAdminUser, logoutUser, recordSetPlayed, subscribeAuth } from './lib/firebase'
+import {
+  fetchMemberData,
+  isAdminUser,
+  logoutUser,
+  recordSetPlayed,
+  saveMemberDataCloud,
+  subscribeAuth,
+} from './lib/firebase'
 import { decodeAnswers, shareUrl } from './lib/share'
 import { detectTv } from './lib/device'
 import { useSpatialNavigation } from './hooks/useSpatialNavigation'
@@ -71,6 +91,8 @@ export default function App() {
   const [guestPassed, setGuestPassed] = useState(() => hasSeenLoginPrompt())
   const [pendingLaunch, setPendingLaunch] = useState<{ items: SetItem[]; a: Answers; index: number } | null>(null)
   const [loginAfterFree, setLoginAfterFree] = useState(false)
+  const [memberData, setMemberData] = useState<MemberData>(() => loadMemberData())
+  const [setSize, setSetSize] = useState<MegaSetSize>(30)
 
   useSpatialNavigation()
 
@@ -82,6 +104,47 @@ export default function App() {
     if (tvMode) return
     return subscribeAuth(setUser)
   }, [tvMode])
+
+  const updateMemberData = useCallback(
+    (updater: (prev: MemberData) => MemberData) => {
+      setMemberData((prev) => {
+        const next = updater(prev)
+        saveMemberDataLocal(next)
+        if (!tvMode && user) void saveMemberDataCloud(user, next)
+        return next
+      })
+    },
+    [tvMode, user],
+  )
+
+  useEffect(() => {
+    if (tvMode || !user) return
+    let active = true
+    void fetchMemberData(user).then((cloud) => {
+      if (!active || !cloud) return
+      setMemberData((prev) => {
+        const mergeSets = (a: SavedSet[], b: SavedSet[]) => {
+          const map = new Map<string, SavedSet>()
+          for (const s of [...a, ...b]) map.set(s.id, s)
+          return Array.from(map.values()).sort((x, y) => y.createdAt - x.createdAt).slice(0, 30)
+        }
+        const merged: MemberData = {
+          favorites: Array.from(new Set([...(cloud.favorites ?? []), ...prev.favorites])),
+          banned: Array.from(new Set([...(cloud.banned ?? []), ...prev.banned])),
+          savedSets: mergeSets(cloud.savedSets ?? [], getSavedSets()),
+          partyHistory: mergeSets(cloud.partyHistory ?? [], prev.partyHistory).slice(0, 15),
+          theme: cloud.theme ?? prev.theme,
+          crossfadeSec: cloud.crossfadeSec ?? prev.crossfadeSec,
+          hookLengthSec: cloud.hookLengthSec ?? prev.hookLengthSec,
+        }
+        saveMemberDataLocal(merged)
+        return merged
+      })
+    })
+    return () => {
+      active = false
+    }
+  }, [tvMode, user])
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -178,10 +241,12 @@ export default function App() {
 
   const buildWith = useCallback(
     (a: Answers, opts: { subs?: string[]; size?: number } = {}) => {
+      const targetSize = opts.size ?? (user && !tvMode ? setSize : 30)
       const next: Answers = { ...a, subs: opts.subs ?? a.subs }
       const items = buildSet(next, {
         excludeIds: new Set(getHistory()),
-        size: opts.size ?? 30,
+        bannedIds: new Set(memberData.banned),
+        size: targetSize,
       })
       if (!items.length) {
         notify('No songs match that room yet. Try another language.')
@@ -193,7 +258,7 @@ export default function App() {
       setStartAt(0)
       setScreen('building')
     },
-    [notify],
+    [notify, user, tvMode, setSize, memberData.banned],
   )
 
   const commitLaunch = useCallback(
@@ -202,11 +267,24 @@ export default function App() {
         notify('That set has no playable songs.')
         return
       }
+      const ids = items.map((q) => q.song.id)
       if (!tvMode) {
         incrementFreePlays()
         void recordSetPlayed(user, setTitle(a))
+        if (user) {
+          const histEntry: SavedSet = {
+            id: uid(),
+            name: setTitle(a),
+            createdAt: Date.now(),
+            answers: a,
+            songs: ids,
+          }
+          updateMemberData((prev) => ({
+            ...prev,
+            partyHistory: [histEntry, ...prev.partyHistory].slice(0, 15),
+          }))
+        }
       }
-      const ids = items.map((q) => q.song.id)
       pushHistory(ids)
       const r: ResumeState = {
         answers: a,
@@ -302,9 +380,16 @@ export default function App() {
       answers,
       songs: queue.map((q) => q.song.id),
     }
-    setSets(addSavedSet(set))
-    notify('Set saved. It will be here next time.')
-  }, [answers, queue, notify])
+    const nextLocal = addSavedSet(set)
+    setSets(nextLocal)
+    if (!tvMode && user) {
+      updateMemberData((prev) => ({
+        ...prev,
+        savedSets: [set, ...prev.savedSets.filter((x) => x.id !== set.id)].slice(0, 30),
+      }))
+    }
+    notify(!tvMode && user ? 'Set saved & cloud synced.' : 'Set saved. It will be here next time.')
+  }, [answers, queue, notify, tvMode, user, updateMemberData])
 
   const loadSet = useCallback(
     (set: SavedSet) => {
@@ -322,9 +407,104 @@ export default function App() {
     [notify],
   )
 
-  const deleteSet = useCallback((id: string) => {
-    setSets(removeSavedSet(id))
+  const deleteSet = useCallback(
+    (id: string) => {
+      setSets(removeSavedSet(id))
+      if (!tvMode && user) {
+        updateMemberData((prev) => ({
+          ...prev,
+          savedSets: prev.savedSets.filter((x) => x.id !== id),
+        }))
+      }
+    },
+    [tvMode, user, updateMemberData],
+  )
+
+  const isMember = !tvMode && Boolean(user)
+
+  const openLoginSheet = useCallback(() => {
+    setLoginAfterFree(false)
+    setSheet('login')
   }, [])
+
+  const toggleFavorite = useCallback(
+    (song: Song) => {
+      if (!isMember) {
+        openLoginSheet()
+        return
+      }
+      const exists = memberData.favorites.includes(song.id)
+      updateMemberData((prev) => ({
+        ...prev,
+        favorites: exists ? prev.favorites.filter((id) => id !== song.id) : [song.id, ...prev.favorites],
+      }))
+      notify(exists ? `Removed “${song.title}” from favorites.` : `Liked “${song.title}” ♥`)
+    },
+    [isMember, openLoginSheet, memberData.favorites, updateMemberData, notify],
+  )
+
+  const banSong = useCallback(
+    (song: Song) => {
+      if (!isMember) {
+        openLoginSheet()
+        return
+      }
+      updateMemberData((prev) => ({
+        ...prev,
+        banned: prev.banned.includes(song.id) ? prev.banned : [song.id, ...prev.banned].slice(0, 200),
+      }))
+      notify(`Banned “${song.title}” from future sets.`)
+    },
+    [isMember, openLoginSheet, updateMemberData, notify],
+  )
+
+  const playFavorites = useCallback(() => {
+    if (!isMember) {
+      openLoginSheet()
+      return
+    }
+    const items = setFromIds(memberData.favorites)
+    if (!items.length) {
+      notify('Tap ♥ on any song while playing to build your Favorites Vault.')
+      return
+    }
+    launch(items, answers, 0)
+  }, [isMember, openLoginSheet, memberData.favorites, notify, launch, answers])
+
+  const resizeMegaSet = useCallback(
+    (size: MegaSetSize) => {
+      if (size > 30 && !isMember) {
+        openLoginSheet()
+        return
+      }
+      setSetSize(size)
+      const items = buildSet(answers, {
+        excludeIds: new Set(getHistory()),
+        bannedIds: new Set(memberData.banned),
+        size,
+      })
+      if (items.length) {
+        setQueue(items)
+        notify(`Rebuilt set with ${items.length} songs.`)
+      }
+    },
+    [isMember, openLoginSheet, answers, memberData.banned, notify],
+  )
+
+  const changeBoothPrefs = useCallback(
+    (patch: {
+      theme?: TurntableTheme
+      crossfadeSec?: CrossfadeSeconds
+      hookLengthSec?: HookDurationChoice
+    }) => {
+      if (!isMember) {
+        openLoginSheet()
+        return
+      }
+      updateMemberData((prev) => ({ ...prev, ...patch }))
+    },
+    [isMember, openLoginSheet, updateMemberData],
+  )
 
   const applyVibe = useCallback(
     (draft: Answers) => {
@@ -404,7 +584,14 @@ export default function App() {
     else setSheet('install')
   }, [installPrompt, install])
 
-  const setCount = useMemo(() => sets.length, [sets])
+  const activeSets = useMemo(() => {
+    if (!isMember) return sets
+    const map = new Map<string, SavedSet>()
+    for (const s of [...memberData.savedSets, ...sets]) map.set(s.id, s)
+    return Array.from(map.values()).sort((a, b) => b.createdAt - a.createdAt)
+  }, [isMember, memberData.savedSets, sets])
+
+  const setCount = useMemo(() => activeSets.length, [activeSets])
 
   let content: ReactNode
   switch (screen) {
@@ -425,6 +612,11 @@ export default function App() {
         <Ready
           queue={queue}
           answers={answers}
+          setSize={setSize}
+          isMember={isMember}
+          showMemberPerks={!tvMode}
+          onResizeSet={resizeMegaSet}
+          onRequireLogin={openLoginSheet}
           onStart={startParty}
           onBack={() => setScreen('build')}
           onSave={() => setSheet('sets')}
@@ -440,6 +632,18 @@ export default function App() {
           answers={answers}
           autoStart
           startAt={startAt}
+          isMember={isMember}
+          showMemberPerks={!tvMode}
+          favorites={memberData.favorites}
+          banned={memberData.banned}
+          theme={isMember ? memberData.theme : 'obsidian'}
+          crossfadeSec={isMember ? memberData.crossfadeSec : 6}
+          hookLengthSec={isMember ? memberData.hookLengthSec : 55}
+          onToggleFavorite={toggleFavorite}
+          onBanSong={banSong}
+          onUpdateQueue={(nextQ) => setQueue(nextQ)}
+          onChangeBoothPrefs={changeBoothPrefs}
+          onRequireLogin={openLoginSheet}
           onFinish={handleFinish}
           onExit={handleExit}
           onSave={() => setSheet('sets')}
@@ -505,12 +709,18 @@ export default function App() {
 
       {sheet === 'sets' && (
         <SetsSheet
-          sets={sets}
+          sets={activeSets}
+          partyHistory={memberData.partyHistory}
+          favoritesCount={memberData.favorites.length}
+          isMember={isMember}
+          showMemberPerks={!tvMode}
           answers={screen === 'player' || screen === 'ready' || screen === 'ended' ? answers : null}
           canSave={queue.length > 0}
           onSave={saveSet}
           onLoad={loadSet}
           onDelete={deleteSet}
+          onPlayFavorites={playFavorites}
+          onRequireLogin={openLoginSheet}
           onClose={() => setSheet(null)}
         />
       )}

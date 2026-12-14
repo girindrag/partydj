@@ -1,18 +1,35 @@
-import type { Answers } from '../types'
+import type { Answers, MegaSetSize } from '../types'
 import { setDuration, shortLanguageLabel, setTitle } from '../lib/catalog'
 import { fmtLength, fmtTime } from '../lib/format'
-import { ArrowRight, ChevronLeft, SaveIcon, ShareIcon, SparkIcon } from '../components/Icons'
+import { ArrowRight, ChevronLeft, LockIcon, SaveIcon, ShareIcon, SparkIcon } from '../components/Icons'
 
 interface ReadyProps {
   queue: import('../types').SetItem[]
   answers: Answers
+  setSize?: MegaSetSize
+  isMember?: boolean
+  showMemberPerks?: boolean
+  onResizeSet?: (size: MegaSetSize) => void
+  onRequireLogin?: () => void
   onStart: () => void
   onBack: () => void
   onSave: () => void
   onShare: () => void
 }
 
-export function Ready({ queue, answers, onStart, onBack, onSave, onShare }: ReadyProps) {
+export function Ready({
+  queue,
+  answers,
+  setSize = 30,
+  isMember = false,
+  showMemberPerks = false,
+  onResizeSet,
+  onRequireLogin,
+  onStart,
+  onBack,
+  onSave,
+  onShare,
+}: ReadyProps) {
   const total = setDuration(queue)
 
   return (
@@ -55,6 +72,29 @@ export function Ready({ queue, answers, onStart, onBack, onSave, onShare }: Read
             <span className="pill">{fmtLength(total)} of hooks</span>
             <span className="pill">{queue.length} songs</span>
           </div>
+
+          {showMemberPerks && onResizeSet && (
+            <div className="mega-size-bar" aria-label="Set length">
+              <span className="eyebrow" style={{ marginRight: 6 }}>Set length</span>
+              {([30, 60, 100] as MegaSetSize[]).map((sz) => {
+                const locked = sz > 30 && !isMember
+                const active = setSize === sz
+                return (
+                  <button
+                    key={sz}
+                    className={`chip ${active ? 'is-active' : ''}`}
+                    data-on={active}
+                    onClick={() => {
+                      if (locked) onRequireLogin?.()
+                      else onResizeSet(sz)
+                    }}
+                  >
+                    {sz} songs {locked && <LockIcon style={{ width: 12, height: 12, marginLeft: 4 }} />}
+                  </button>
+                )
+              })}
+            </div>
+          )}
 
           <div className="ready-card">
             <div className="ready-list">

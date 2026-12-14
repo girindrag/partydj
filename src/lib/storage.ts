@@ -1,4 +1,4 @@
-import type { Answers, SavedSet } from '../types'
+import type { Answers, MemberData, SavedSet } from '../types'
 
 const PREFIX = 'partydj.v1.'
 const K = {
@@ -10,6 +10,7 @@ const K = {
   installed: PREFIX + 'installed',
   freePlays: PREFIX + 'free_plays',
   loginPromptSeen: PREFIX + 'login_prompt_seen',
+  memberData: PREFIX + 'member_data',
 }
 
 function read<T>(key: string, fallback: T): T {
@@ -132,6 +133,37 @@ export function hasSeenLoginPrompt(): boolean {
 
 export function markLoginPromptSeen() {
   write(K.loginPromptSeen, true)
+}
+
+export function defaultMemberData(): MemberData {
+  return {
+    favorites: [],
+    banned: [],
+    savedSets: [],
+    partyHistory: [],
+    theme: 'obsidian',
+    crossfadeSec: 6,
+    hookLengthSec: 55,
+  }
+}
+
+export function loadMemberData(): MemberData {
+  const def = defaultMemberData()
+  const v = read<Partial<MemberData> | null>(K.memberData, null)
+  if (!v) return def
+  return {
+    favorites: Array.isArray(v.favorites) ? v.favorites : [],
+    banned: Array.isArray(v.banned) ? v.banned : [],
+    savedSets: Array.isArray(v.savedSets) ? v.savedSets : [],
+    partyHistory: Array.isArray(v.partyHistory) ? v.partyHistory : [],
+    theme: v.theme === 'gold' || v.theme === 'crimson' || v.theme === 'ice' ? v.theme : 'obsidian',
+    crossfadeSec: v.crossfadeSec === 2 || v.crossfadeSec === 10 || v.crossfadeSec === 12 ? v.crossfadeSec : 6,
+    hookLengthSec: v.hookLengthSec === 35 || v.hookLengthSec === 90 ? v.hookLengthSec : 55,
+  }
+}
+
+export function saveMemberDataLocal(data: MemberData) {
+  write(K.memberData, data)
 }
 
 export function uid(): string {

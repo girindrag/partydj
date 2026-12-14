@@ -1,18 +1,30 @@
-import { useEffect, useState } from 'react'
-import type { Answers, SetItem } from '../types'
-import { languageLabel, setTitle } from '../lib/catalog'
+import { useEffect, useMemo, useState } from 'react'
+import type {
+  Answers,
+  CrossfadeSeconds,
+  HookDurationChoice,
+  SetItem,
+  Song,
+  TurntableTheme,
+} from '../types'
+import { languageLabel, searchCatalog, setTitle, toSetItem } from '../lib/catalog'
 import { fmtTime } from '../lib/format'
 import { usePlayer } from '../hooks/usePlayer'
 import { Sheet } from '../components/Sheet'
 import { TurntableDeck } from '../components/TurntableDeck'
 import {
+  ArrowUpIcon,
+  BanIcon,
   CloseIcon,
+  HeartIcon,
+  LockIcon,
   MuteIcon,
   PauseIcon,
   PlayIcon,
   PrevIcon,
   QueueIcon,
   SaveIcon,
+  SlidersIcon,
   VolumeIcon,
 } from '../components/Icons'
 
@@ -21,6 +33,22 @@ interface PlayerProps {
   answers: Answers
   autoStart: boolean
   startAt?: number
+  isMember?: boolean
+  showMemberPerks?: boolean
+  favorites?: string[]
+  banned?: string[]
+  theme?: TurntableTheme
+  crossfadeSec?: CrossfadeSeconds
+  hookLengthSec?: HookDurationChoice
+  onToggleFavorite?: (song: Song) => void
+  onBanSong?: (song: Song) => void
+  onUpdateQueue?: (nextQueue: SetItem[], currentIndex: number) => void
+  onChangeBoothPrefs?: (patch: {
+    theme?: TurntableTheme
+    crossfadeSec?: CrossfadeSeconds
+    hookLengthSec?: HookDurationChoice
+  }) => void
+  onRequireLogin?: () => void
   onFinish: () => void
   onExit: () => void
   onSave: () => void
@@ -29,11 +57,30 @@ interface PlayerProps {
   onProgress?: (index: number) => void
 }
 
+const THEME_OPTIONS: { id: TurntableTheme; label: string; swatch: string }[] = [
+  { id: 'obsidian', label: 'Obsidian Lime', swatch: '#d9ff3a' },
+  { id: 'gold', label: '24K Gold', swatch: '#f5c451' },
+  { id: 'crimson', label: 'Crimson Vinyl', swatch: '#ff4d6d' },
+  { id: 'ice', label: 'Cyber Ice', swatch: '#38e8ff' },
+]
+
 export function Player({
   queue,
   answers,
   autoStart,
   startAt = 0,
+  isMember = false,
+  showMemberPerks = false,
+  favorites = [],
+  banned = [],
+  theme = 'obsidian',
+  crossfadeSec = 6,
+  hookLengthSec = 55,
+  onToggleFavorite,
+  onBanSong,
+  onUpdateQueue,
+  onChangeBoothPrefs,
+  onRequireLogin,
   onFinish,
   onExit,
   onSave,
@@ -41,18 +88,32 @@ export function Player({
   onSets,
   onProgress,
 }: PlayerProps) {
-  const player = usePlayer(queue, { autoStart, startAt, onFinish })
+  const player = usePlayer(queue, { autoStart, startAt, crossfadeSec, hookLengthSec, onFinish })
   const { snap, current, volume, playFull } = player
   const [queueOpen, setQueueOpen] = useState(false)
+  const [boothOpen, setBoothOpen] = useState(false)
   const [exitOpen, setExitOpen] = useState(false)
+  const [queueQuery, setQueueQuery] = useState('')
   const [error, setError] = useState<string | null>(null)
 
   const item = current ?? queue[0]
   const nextItem = queue[snap.index + 1] ?? null
   const start = item?.start ?? 0
-  const hookEnd = item?.end ?? 0
-  const totalDur = Math.max(1, item?.song.duration || hookEnd || 200)
+  const totalDur = Math.max(1, item?.song.duration || item?.end || 200)
+  const hookEnd = item
+    ? hookLengthSec !== 55
+      ? Math.min(totalDur, start + hookLengthSec)
+      : item.end
+    : 0
   const pos = snap.position
+
+  const favSet = useMemo(() => new Set(favorites), [favorites])
+  const bannedSet = useMemo(() => new Set(banned), [banned])
+  const searchResults = useMemo(
+    () => (queueQuery.trim() ? searchCatalog(queueQuery, bannedSet, 15) : []),
+    [queueQuery, bannedSet],
+  )
+  const isCurrentFav = Boolean(item && favSet.has(item.song.id))
 
   const activeDeckLabel = snap.index % 2 === 0 ? 'DECK A' : 'DECK B'
   const cueDeckLabel = snap.index % 2 === 0 ? 'DECK B' : 'DECK A'
@@ -70,7 +131,7 @@ export function Player({
   }, [snap.error])
 
   useEffect(() => {
-    if (queueOpen || exitOpen) return
+    if (queueOpen || exitOpen || boothOpen) return
     const onKey = (e: KeyboardEvent) => {
       if (e.key === ' ' || e.code === 'Space') {
         e.preventDefault()
@@ -86,9 +147,63 @@ export function Player({
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [player.toggle, player.next, player.prev, queueOpen, exitOpen])
+  }, [player.toggle, player.next, player.prev, queueOpen, exitOpen, boothOpen])
 
   if (!item) return null
+
+  const applyLiveQueue = (nextQ: SetItem[], nextIdx: number) => {
+    player.updateQueuePreservingCurrent(nextQ, nextIdx)
+    onUpdateQueue?.(nextQ, nextIdx)
+  }
+
+  const injectPlayNext = (song: Song) => {
+    if (!isMember) {
+      onRequireLogin?.()
+      return
+    }
+    const existingIdx = queue.findIndex((q, idx) => idx > snap.index && q.song.id === song.id)
+    const nextQ = queue.slice()
+    if (existingIdx !== -1) {
+      const [moved] = nextQ.splice(existingIdx, 1)
+      nextQ.splice(snap.index + 1, 0, moved)
+    } else {
+      nextQ.splice(snap.index + 1, 0, toSetItem(song))
+    }
+    applyLiveQueue(nextQ, snap.index)
+    setQueueQuery('')
+  }
+
+  const promoteNext = (idx: number) => {
+    if (!isMember) {
+      onRequireLogin?.()
+      return
+    }
+    if (idx <= snap.index + 1) return
+    const nextQ = queue.slice()
+    const [picked] = nextQ.splice(idx, 1)
+    nextQ.splice(snap.index + 1, 0, picked)
+    applyLiveQueue(nextQ, snap.index)
+  }
+
+  const banTrack = (song: Song, idx: number) => {
+    if (!isMember) {
+      onRequireLogin?.()
+      return
+    }
+    onBanSong?.(song)
+    if (idx === snap.index) {
+      const nextQ = queue.filter((_, i) => i !== idx)
+      if (nextQ.length) {
+        const nextIdx = Math.min(idx, nextQ.length - 1)
+        player.replaceQueue(nextQ, nextIdx)
+        onUpdateQueue?.(nextQ, nextIdx)
+      }
+      return
+    }
+    const nextQ = queue.filter((_, i) => i !== idx)
+    const adjIndex = idx < snap.index ? Math.max(0, snap.index - 1) : snap.index
+    applyLiveQueue(nextQ, adjIndex)
+  }
 
   const statusMsg = error
     ? error
@@ -96,7 +211,7 @@ export function Player({
       ? `CROSSFADING INTO ${nextItem ? nextItem.song.title.toUpperCase() : 'NEXT TRACK'}…`
       : playFull
         ? `PLAYING FULL TRACK · HOOK AT ${fmtTime(start)}–${fmtTime(hookEnd)}`
-        : `STARTING AT THE HOOK (${fmtTime(start)}–${fmtTime(hookEnd)}) · 6S CROSSFADE INTO NEXT`
+        : `STARTING AT THE HOOK (${fmtTime(start)}–${fmtTime(hookEnd)}) · ${crossfadeSec}S CROSSFADE`
 
   return (
     <div className="screen player nx-player">
@@ -123,6 +238,20 @@ export function Player({
                 {fmtTime(pos)} / {fmtTime(totalDur)}
               </span>
             </div>
+
+            {showMemberPerks && (
+              <button
+                className={`nx-circle-btn ${isCurrentFav ? 'is-liked' : ''}`}
+                onClick={() => {
+                  if (!isMember) onRequireLogin?.()
+                  else onToggleFavorite?.(item.song)
+                }}
+                aria-label={isCurrentFav ? 'Remove from favorites' : 'Like song'}
+                title={isMember ? 'Save to liked songs' : 'Sign in with Google to save favorites'}
+              >
+                <HeartIcon filled={isCurrentFav} />
+              </button>
+            )}
 
             <button className="nx-circle-btn" onClick={onSave} aria-label="Save set">
               <SaveIcon />
@@ -172,6 +301,7 @@ export function Player({
               title={item.song.title}
               artist={item.song.artist}
               videoId={item.song.yt[0]}
+              theme={theme}
               playing={snap.playing}
               buffering={snap.buffering}
               crossfading={snap.crossfading}
@@ -210,6 +340,14 @@ export function Player({
                 aria-label="Volume"
               />
             </div>
+
+            {showMemberPerks && (
+              <button className="nx-pill-btn" onClick={() => setBoothOpen(true)}>
+                <SlidersIcon />
+                <span>PRO BOOTH</span>
+                {!isMember && <LockIcon style={{ width: 12, height: 12 }} />}
+              </button>
+            )}
 
             <button className="nx-pill-btn" onClick={() => setQueueOpen(true)}>
               <QueueIcon />
@@ -289,28 +427,175 @@ export function Player({
           subtitle={`${queue.length} songs · ${setTitle(answers)}`}
           onClose={() => setQueueOpen(false)}
         >
+          {showMemberPerks && (
+            <div className="pro-queue-search">
+              <input
+                type="search"
+                value={queueQuery}
+                onChange={(e) => setQueueQuery(e.target.value)}
+                placeholder={
+                  isMember
+                    ? 'Search 2,171 songs to Play Next…'
+                    : 'Search songs (Sign in with Google to queue live)…'
+                }
+              />
+              {searchResults.length > 0 && (
+                <div className="pro-search-hits">
+                  {searchResults.map((s) => (
+                    <div key={s.id} className="queue-row">
+                      <img src={s.yt[0] ? `https://i.ytimg.com/vi/${s.yt[0]}/hqdefault.jpg` : ''} alt="" loading="lazy" />
+                      <div className="qr-main">
+                        <div className="qr-title">{s.title}</div>
+                        <div className="qr-artist">
+                          {s.artist} · {languageLabel(s.language)}
+                        </div>
+                      </div>
+                      <button className="pro-mini-action" onClick={() => injectPlayNext(s)}>
+                        {isMember ? '+ Next' : '🔒 Next'}
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
+
           <div className="sheet-list">
-            {queue.map((q, i) => (
+            {queue.map((q, i) => {
+              const liked = favSet.has(q.song.id)
+              return (
+                <div key={q.song.id + i} className="queue-row-wrap" data-current={i === snap.index}>
+                  <button
+                    className="queue-row"
+                    data-current={i === snap.index}
+                    data-tv-primary={i === snap.index ? '' : undefined}
+                    onClick={() => {
+                      player.jumpTo(i)
+                      setQueueOpen(false)
+                    }}
+                  >
+                    <img src={q.song.yt[0] ? `https://i.ytimg.com/vi/${q.song.yt[0]}/hqdefault.jpg` : ''} alt="" loading="lazy" />
+                    <div className="qr-main">
+                      <div className="qr-title">{q.song.title}</div>
+                      <div className="qr-artist">{q.song.artist}</div>
+                    </div>
+                    <span className={`qr-num ${i === snap.index ? 'current' : ''}`}>
+                      {i === snap.index ? '▶' : String(i + 1).padStart(2, '0')}
+                    </span>
+                  </button>
+                  {showMemberPerks && (
+                    <div className="qr-pro-tools">
+                      <button
+                        className={`icon-btn ${liked ? 'is-liked' : ''}`}
+                        onClick={() => (!isMember ? onRequireLogin?.() : onToggleFavorite?.(q.song))}
+                        aria-label="Favorite song"
+                        title="Like song"
+                      >
+                        <HeartIcon filled={liked} style={{ width: 15, height: 15 }} />
+                      </button>
+                      {i > snap.index + 1 && (
+                        <button
+                          className="icon-btn"
+                          onClick={() => promoteNext(i)}
+                          aria-label="Play next"
+                          title={isMember ? 'Play next' : 'Sign in to reorder queue'}
+                        >
+                          <ArrowUpIcon style={{ width: 15, height: 15 }} />
+                        </button>
+                      )}
+                      <button
+                        className="icon-btn"
+                        onClick={() => banTrack(q.song, i)}
+                        aria-label="Never play again"
+                        title={isMember ? 'Ban song from future sets' : 'Sign in to ban songs'}
+                      >
+                        <BanIcon style={{ width: 15, height: 15 }} />
+                      </button>
+                    </div>
+                  )}
+                </div>
+              )
+            })}
+          </div>
+        </Sheet>
+      )}
+
+      {showMemberPerks && boothOpen && (
+        <Sheet
+          title="Pro DJ Booth"
+          subtitle={
+            isMember
+              ? 'Customize live crossfade, hook cut length, and turntable deck style.'
+              : 'Preview Pro Booth options — sign in with Google to activate them.'
+          }
+          onClose={() => setBoothOpen(false)}
+          footer={
+            !isMember ? (
               <button
-                key={q.song.id + i}
-                className="queue-row"
-                data-current={i === snap.index}
-                data-tv-primary={i === snap.index ? '' : undefined}
+                className="btn btn-lime btn-block"
                 onClick={() => {
-                  player.jumpTo(i)
-                  setQueueOpen(false)
+                  setBoothOpen(false)
+                  onRequireLogin?.()
                 }}
               >
-                <img src={q.song.yt[0] ? `https://i.ytimg.com/vi/${q.song.yt[0]}/hqdefault.jpg` : ''} alt="" loading="lazy" />
-                <div className="qr-main">
-                  <div className="qr-title">{q.song.title}</div>
-                  <div className="qr-artist">{q.song.artist}</div>
-                </div>
-                <span className={`qr-num ${i === snap.index ? 'current' : ''}`}>
-                  {i === snap.index ? '▶' : String(i + 1).padStart(2, '0')}
-                </span>
+                Sign in with Google to Unlock All 5 Pro Perks
               </button>
-            ))}
+            ) : undefined
+          }
+        >
+          <div className="sheet-section">
+            <span className="eyebrow">Crossfade Blend</span>
+            <div className="chip-grid">
+              {([2, 6, 10, 12] as CrossfadeSeconds[]).map((sec) => (
+                <button
+                  key={sec}
+                  className="chip"
+                  data-on={crossfadeSec === sec}
+                  onClick={() => (!isMember ? onRequireLogin?.() : onChangeBoothPrefs?.({ crossfadeSec: sec }))}
+                >
+                  {sec}s {!isMember && sec !== 6 && '🔒'}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div className="sheet-section">
+            <span className="eyebrow">Hook Cut Length</span>
+            <div className="chip-grid">
+              {(
+                [
+                  { v: 35, label: '35s Drop' },
+                  { v: 55, label: '55s Club' },
+                  { v: 90, label: '90s Extended' },
+                ] as { v: HookDurationChoice; label: string }[]
+              ).map((opt) => (
+                <button
+                  key={opt.v}
+                  className="chip"
+                  data-on={hookLengthSec === opt.v}
+                  onClick={() => (!isMember ? onRequireLogin?.() : onChangeBoothPrefs?.({ hookLengthSec: opt.v }))}
+                >
+                  {opt.label} {!isMember && opt.v !== 55 && '🔒'}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div className="sheet-section">
+            <span className="eyebrow">Turntable Deck Edition</span>
+            <div className="chip-grid">
+              {THEME_OPTIONS.map((t) => (
+                <button
+                  key={t.id}
+                  className="chip"
+                  data-on={theme === t.id}
+                  onClick={() => (!isMember ? onRequireLogin?.() : onChangeBoothPrefs?.({ theme: t.id }))}
+                >
+                  <span className="theme-dot" style={{ background: t.swatch }} />
+                  {t.label} {!isMember && t.id !== 'obsidian' && '🔒'}
+                </button>
+              ))}
+            </div>
           </div>
         </Sheet>
       )}

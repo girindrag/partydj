@@ -165,6 +165,7 @@ function weightedPick<T>(items: T[], weights: number[]): T {
 export interface BuildOptions {
   size?: number
   excludeIds?: Set<string>
+  bannedIds?: Set<string>
   /** used by the preview / save path */
   seedSet?: string[]
 }
@@ -172,11 +173,13 @@ export interface BuildOptions {
 export function poolFor(answers: Answers, opts: BuildOptions = {}): Song[] {
   const langs = new Set(answers.languages.length ? answers.languages : AVAILABLE_LANGUAGES.map((l) => l.id))
   const subs = answers.subs.filter((s) => langs.has(s.split(':')[0]))
+  const banned = opts.bannedIds
+  const notBanned = (s: Song) => !banned || !banned.has(s.id)
   let pool = SONGS.filter(
-    (s) => langs.has(s.language) && (subs.length ? s.subs.some((x) => subs.includes(x)) : true),
+    (s) => notBanned(s) && langs.has(s.language) && (subs.length ? s.subs.some((x) => subs.includes(x)) : true),
   )
   if (subs.length && pool.length < Math.min(opts.size ?? 30, 8)) {
-    pool = SONGS.filter((s) => langs.has(s.language))
+    pool = SONGS.filter((s) => notBanned(s) && langs.has(s.language))
   }
   if (!pool.length) {
     pool = SONGS.filter((s) => langs.has(s.language))
@@ -187,7 +190,7 @@ export function poolFor(answers: Answers, opts: BuildOptions = {}): Song[] {
 
 export function buildSet(answers: Answers, opts: BuildOptions = {}): SetItem[] {
   const size = opts.size ?? 30
-  const pool = poolFor(answers, { size })
+  const pool = poolFor(answers, { size, bannedIds: opts.bannedIds })
   const exclude = opts.excludeIds ?? new Set<string>()
   const used = new Set<string>()
   const picked: Song[] = []
@@ -256,6 +259,20 @@ export function setDuration(items: SetItem[]): number {
 
 export function setFromIds(ids: string[]): SetItem[] {
   return ids.map((id) => SONG_BY_ID.get(id)).filter((s): s is Song => !!s).map(toSetItem)
+}
+
+export function searchCatalog(queryText: string, bannedIds?: Set<string>, max = 25): Song[] {
+  const q = queryText.trim().toLowerCase()
+  if (!q) return []
+  const matches: Song[] = []
+  for (const s of SONGS) {
+    if (bannedIds?.has(s.id)) continue
+    if (s.title.toLowerCase().includes(q) || s.artist.toLowerCase().includes(q)) {
+      matches.push(s)
+      if (matches.length >= max) break
+    }
+  }
+  return matches
 }
 
 export function setTitle(answers: Answers): string {

@@ -175,3 +175,35 @@ export const MinimizeIcon = (p: P) => (
     <path d="M3 8h5V3M21 8h-5V3M3 16h5v5M21 16h-5v5" />
   </svg>
 )
+
+export const HeartIcon = ({ filled = false, ...p }: P & { filled?: boolean }) => (
+  <svg {...base} fill={filled ? 'currentColor' : 'none'} {...p}>
+    <path d="M12 20.5s-7-4.35-9.2-8.7C1.2 8.6 3.2 5 6.8 5c2 0 3.7 1.1 5.2 2.8C13.5 6.1 15.2 5 17.2 5c3.6 0 5.6 3.6 4 6.8-2.2 4.35-9.2 8.7-9.2 8.7Z" />
+  </svg>
+)
+
+export const SlidersIcon = (p: P) => (
+  <svg {...base} {...p}>
+    <path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6" />
+  </svg>
+)
+
+export const LockIcon = (p: P) => (
+  <svg {...base} {...p}>
+    <rect x="5" y="11" width="14" height="10" rx="2" />
+    <path d="M8 11V7a4 4 0 0 1 8 0v4" />
+  </svg>
+)
+
+export const BanIcon = (p: P) => (
+  <svg {...base} {...p}>
+    <circle cx="12" cy="12" r="9" />
+    <path d="m5.7 5.7 12.6 12.6" />
+  </svg>
+)
+
+export const ArrowUpIcon = (p: P) => (
+  <svg {...base} {...p}>
+    <path d="M12 19V5M6 11l6-6 6 6" />
+  </svg>
+)

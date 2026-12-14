@@ -110,6 +110,8 @@ export class PlayerEngine {
   private decks: [Deck, Deck]
   private volume = 82
   private playFull = false
+  private crossfadeSeconds = CROSSFADE_SECONDS
+  private hookDurationSec: number | null = null
   private started = false
   private paused = false
   private finished = false
@@ -190,7 +192,11 @@ export class PlayerEngine {
   }
 
   private cutEnd(item: SetItem): number {
-    if (this.playFull) return item.song.duration || item.end
+    const dur = item.song.duration || item.end
+    if (this.playFull) return dur
+    if (this.hookDurationSec && this.hookDurationSec > 0) {
+      return Math.min(dur, item.start + this.hookDurationSec)
+    }
     return item.end
   }
 
@@ -535,6 +541,14 @@ export class PlayerEngine {
     await this.jumpTo(index)
   }
 
+  updateQueuePreservingCurrent(queue: SetItem[], currentIndex: number) {
+    this.queue = queue
+    this.queueVideoIds = new Set(queue.flatMap((q) => q.song.yt))
+    this.index = Math.max(0, Math.min(currentIndex, Math.max(0, queue.length - 1)))
+    this.preloadNext()
+    this.emit(true)
+  }
+
   private preloadNext() {
     if (this.singleDeck || this.crossfading) return
     const nextIndex = this.index + 1
@@ -585,9 +599,9 @@ export class PlayerEngine {
 
     if (this.singleDeck) {
       if (remaining <= 1.2 && this.index + 1 < this.queue.length) this.singleAdvance()
-    } else if (this.index + 1 < this.queue.length && remaining <= CROSSFADE_SECONDS) {
+    } else if (this.index + 1 < this.queue.length && remaining <= this.crossfadeSeconds) {
       if (!this.decks[1 - this.active].ready) this.preloadNext()
-      if (remaining <= CROSSFADE_SECONDS - 0.3 && this.decks[1 - this.active].ready) {
+      if (remaining <= this.crossfadeSeconds - 0.3 && this.decks[1 - this.active].ready) {
         this.crossfade()
       }
     }
@@ -609,7 +623,7 @@ export class PlayerEngine {
       this.setDeckVolume(to, 0)
       await this.prepare(to, this.queue[nextIndex], true)
       if (this.destroyed) return
-      this.crossfadeVolumes(from, to, CROSSFADE_SECONDS * 1000, () => {
+      this.crossfadeVolumes(from, to, this.crossfadeSeconds * 1000, () => {
         this.crossfading = false
         this.preloadNext()
         this.emit(true)
@@ -829,6 +843,16 @@ export class PlayerEngine {
 
   setPlayFull(v: boolean) {
     this.playFull = v
+    this.emit(true)
+  }
+
+  setCrossfadeSeconds(sec: number) {
+    this.crossfadeSeconds = Math.max(2, Math.min(14, sec))
+    this.emit(true)
+  }
+
+  setHookDuration(sec: number | null) {
+    this.hookDurationSec = sec && sec > 0 ? sec : null
     this.emit(true)
   }
 

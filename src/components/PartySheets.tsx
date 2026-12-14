@@ -3,7 +3,7 @@ import type { Answers, CrowdId, SavedSet, VibeId } from '../types'
 import { AVAILABLE_LANGUAGES, CROWDS, VIBES, shortLanguageLabel } from '../lib/catalog'
 import { fmtAgo } from '../lib/format'
 import { Sheet } from './Sheet'
-import { CheckIcon, DownloadIcon, PlayIcon, SaveIcon, TrashIcon } from './Icons'
+import { CheckIcon, DownloadIcon, HeartIcon, LockIcon, PlayIcon, SaveIcon, TrashIcon } from './Icons'
 import { InstallBar } from './InstallBar'
 
 /* ------------------------------------------------------------------ */
@@ -106,25 +106,43 @@ export function VibeSheet({
 
 export function SetsSheet({
   sets,
+  partyHistory = [],
+  favoritesCount = 0,
+  isMember = false,
+  showMemberPerks = false,
   answers,
   canSave,
   onSave,
   onLoad,
   onDelete,
+  onPlayFavorites,
+  onRequireLogin,
   onClose,
 }: {
   sets: SavedSet[]
+  partyHistory?: SavedSet[]
+  favoritesCount?: number
+  isMember?: boolean
+  showMemberPerks?: boolean
   answers: Answers | null
   canSave: boolean
   onSave: () => void
   onLoad: (s: SavedSet) => void
   onDelete: (id: string) => void
+  onPlayFavorites?: () => void
+  onRequireLogin?: () => void
   onClose: () => void
 }) {
   return (
     <Sheet
       title="Your sets"
-      subtitle={sets.length ? 'Saved for the next room. Tap one to run it again.' : 'Nothing saved yet. Build a set and keep it.'}
+      subtitle={
+        isMember
+          ? '☁ Cloud synced across your devices. Tap a set or replay a recent party.'
+          : sets.length
+            ? 'Saved on this device. Sign in with Google to cloud sync & unlock favorites.'
+            : 'Nothing saved yet. Build a set and keep it.'
+      }
       onClose={onClose}
       footer={
         canSave && answers ? (
@@ -134,8 +152,28 @@ export function SetsSheet({
         ) : undefined
       }
     >
+      {showMemberPerks && (
+        <div className="sheet-section" style={{ marginBottom: 14 }}>
+          <button
+            className="btn btn-block pro-fav-btn"
+            onClick={() => {
+              if (!isMember) onRequireLogin?.()
+              else onPlayFavorites?.()
+            }}
+          >
+            <HeartIcon filled={isMember && favoritesCount > 0} style={{ width: 16, height: 16, color: 'var(--lime)' }} />
+            <span>
+              {isMember
+                ? `Play Liked Songs (${favoritesCount})`
+                : 'Unlock Liked Songs & Cloud Sync'}
+            </span>
+            {!isMember && <LockIcon style={{ width: 14, height: 14, marginLeft: 'auto', opacity: 0.7 }} />}
+          </button>
+        </div>
+      )}
+
       {sets.length === 0 && (
-        <p className="empty" style={{ padding: '28px 0' }}>
+        <p className="empty" style={{ padding: '20px 0' }}>
           Saved sets live here, even offline. Build your first one from the home screen.
         </p>
       )}
@@ -157,6 +195,44 @@ export function SetsSheet({
           </div>
         ))}
       </div>
+
+      {showMemberPerks && (
+        <div className="sheet-section" style={{ marginTop: 18 }}>
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 8 }}>
+            <span className="eyebrow">Recent Parties (Replay History)</span>
+            {!isMember && (
+              <button className="pro-mini-lock" onClick={onRequireLogin}>
+                <LockIcon style={{ width: 12, height: 12 }} /> Google
+              </button>
+            )}
+          </div>
+          {!isMember ? (
+            <p className="footer-note" style={{ margin: 0 }}>
+              Sign in with Google to automatically keep your last 15 played parties ready for one-tap replay.
+            </p>
+          ) : partyHistory.length === 0 ? (
+            <p className="footer-note" style={{ margin: 0 }}>
+              Start a set and it will appear here for instant replay later.
+            </p>
+          ) : (
+            <div className="sheet-list">
+              {partyHistory.map((h) => (
+                <div key={h.id} className="saved-row">
+                  <button className="icon-btn" onClick={() => onLoad(h)} aria-label={`Replay ${h.name}`}>
+                    <PlayIcon style={{ width: 18, height: 18, color: 'var(--lime)' }} />
+                  </button>
+                  <button className="sr-main" onClick={() => onLoad(h)} style={{ textAlign: 'left' }}>
+                    <div className="saved-name">{h.name}</div>
+                    <div className="saved-meta">
+                      {h.songs.length} songs · {fmtAgo(h.createdAt)}
+                    </div>
+                  </button>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
     </Sheet>
   )
 }
