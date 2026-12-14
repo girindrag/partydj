@@ -1,9 +1,10 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useState } from 'react'
 import type { Answers, SetItem } from '../types'
 import { languageLabel, setTitle } from '../lib/catalog'
 import { fmtTime } from '../lib/format'
 import { usePlayer } from '../hooks/usePlayer'
 import { Sheet } from '../components/Sheet'
+import { TurntableDeck } from '../components/TurntableDeck'
 import {
   CloseIcon,
   MuteIcon,
@@ -28,29 +29,6 @@ interface PlayerProps {
   onProgress?: (index: number) => void
 }
 
-const WAVE_BARS = 68
-
-function buildWaveform(seedId: string, energy: number): number[] {
-  let h = 2166136261
-  for (let i = 0; i < seedId.length; i++) {
-    h ^= seedId.charCodeAt(i)
-    h = Math.imul(h, 16777619)
-  }
-  const bars: number[] = []
-  const baseAmp = 0.45 + Math.min(1, Math.max(0, energy / 10)) * 0.45
-  for (let i = 0; i < WAVE_BARS; i++) {
-    h ^= h << 13
-    h ^= h >>> 17
-    h ^= h << 5
-    const t = i / (WAVE_BARS - 1)
-    const envelope = Math.sin(t * Math.PI) * 0.55 + 0.45
-    const noise = ((h >>> 0) % 1000) / 1000
-    const height = Math.max(10, Math.min(100, Math.round((0.25 + noise * 0.75) * envelope * baseAmp * 100)))
-    bars.push(height)
-  }
-  return bars
-}
-
 export function Player({
   queue,
   answers,
@@ -68,27 +46,16 @@ export function Player({
   const [queueOpen, setQueueOpen] = useState(false)
   const [exitOpen, setExitOpen] = useState(false)
   const [error, setError] = useState<string | null>(null)
-  const [preview, setPreview] = useState<number | null>(null)
 
   const item = current ?? queue[0]
   const nextItem = queue[snap.index + 1] ?? null
   const start = item?.start ?? 0
   const hookEnd = item?.end ?? 0
   const totalDur = Math.max(1, item?.song.duration || hookEnd || 200)
-  const activeEnd = item ? (playFull ? totalDur : hookEnd) : 1
-  const pos = preview ?? snap.position
-
-  const posPct = Math.max(0, Math.min(100, (pos / totalDur) * 100))
-  const startPct = Math.max(0, Math.min(100, (start / totalDur) * 100))
-  const endPct = Math.max(startPct + 2, Math.min(100, (activeEnd / totalDur) * 100))
+  const pos = snap.position
 
   const activeDeckLabel = snap.index % 2 === 0 ? 'DECK A' : 'DECK B'
   const cueDeckLabel = snap.index % 2 === 0 ? 'DECK B' : 'DECK A'
-
-  const waveHeights = useMemo(
-    () => (item ? buildWaveform(item.song.id, item.song.energy) : []),
-    [item],
-  )
 
   useEffect(() => {
     onProgress?.(snap.index)
@@ -167,8 +134,8 @@ export function Player({
           </div>
         </header>
 
-        {/* Main Dual-Deck Stage */}
-        <section className="nx-stage">
+        {/* Main Turntable Stage */}
+        <section className="nx-stage nx-stage-tt">
           <div className="nx-deck-live">
             <div className="nx-deck-head">
               <span className="nx-deck-name">{activeDeckLabel}</span>
@@ -182,69 +149,41 @@ export function Player({
             <h1 className="nx-title">{item.song.title}</h1>
             <p className="nx-artist">{item.song.artist}</p>
 
-            {/* Interactive Waveform Scrubber */}
-            <div className="nx-wave-wrap">
-              <div className="nx-wave-bars" aria-hidden>
-                {waveHeights.map((h, i) => {
-                  const barPct = (i / (WAVE_BARS - 1)) * 100
-                  const inHook = barPct >= startPct && barPct <= endPct
-                  const played = barPct <= posPct && barPct >= startPct - 2
-                  return (
-                    <span
-                      key={i}
-                      className={`nx-bar ${played ? 'is-played' : inHook ? 'is-hook' : ''}`}
-                      style={{ height: `${h}%` }}
-                    />
-                  )
-                })}
-              </div>
-
-              <span className="nx-marker is-start" style={{ left: `${startPct}%` }} aria-hidden />
-              <span className="nx-marker is-end" style={{ left: `${endPct}%` }} aria-hidden />
-              <span className="nx-playhead" style={{ left: `${posPct}%` }} aria-hidden />
-
-              <input
-                className="nx-wave-input"
-                type="range"
-                min={0}
-                max={totalDur}
-                step={2}
-                value={Math.floor(pos)}
-                aria-label="Seek within the song"
-                onChange={(e) => {
-                  const v = Number(e.target.value)
-                  setPreview(v)
-                  player.seek(v)
-                }}
-                onPointerUp={() => setPreview(null)}
-                onKeyUp={() => setPreview(null)}
-              />
-            </div>
-
-            <div className="nx-wave-hint">
-              <span className="nx-hook-range">
-                HOOK {fmtTime(start)}–{fmtTime(hookEnd)}
-              </span>
-              <span className="nx-drag-tip">← → Seek within song</span>
-            </div>
+            {nextItem && (
+              <button
+                className={`nx-deck-cue ${snap.crossfading ? 'is-crossfading' : ''}`}
+                onClick={() => setQueueOpen(true)}
+                aria-label={`Up next: ${nextItem.song.title}`}
+              >
+                <div className="nx-deck-head">
+                  <span className="nx-deck-name">{cueDeckLabel}</span>
+                  <span className="nx-cue-status">
+                    ○ {snap.crossfading ? 'CROSSFADING' : 'CUEING'}
+                  </span>
+                </div>
+                <div className="nx-cue-title">{nextItem.song.title}</div>
+                <div className="nx-cue-artist">{nextItem.song.artist}</div>
+              </button>
+            )}
           </div>
 
-          {nextItem && (
-            <button
-              className={`nx-deck-cue ${snap.crossfading ? 'is-crossfading' : ''}`}
-              onClick={() => setQueueOpen(true)}
-              aria-label={`Up next: ${nextItem.song.title}`}
-            >
-              <div className="nx-deck-head">
-                <span className="nx-deck-name">{cueDeckLabel}</span>
-                <span className="nx-cue-status">
-                  ○ {snap.crossfading ? 'CROSSFADING' : 'CUEING'}
-                </span>
-              </div>
-              <div className="nx-cue-title">{nextItem.song.title}</div>
-              <div className="nx-cue-artist">{nextItem.song.artist}</div>
-            </button>
-          )}
+          <div className="nx-turntable-col">
+            <TurntableDeck
+              title={item.song.title}
+              artist={item.song.artist}
+              videoId={item.song.yt[0]}
+              playing={snap.playing}
+              buffering={snap.buffering}
+              crossfading={snap.crossfading}
+              playFull={playFull}
+              pos={pos}
+              hookStart={start}
+              hookEnd={hookEnd}
+              totalDur={totalDur}
+              onSeek={(sec) => player.seek(sec)}
+              onTogglePlay={snap.needsTap ? player.resume : player.toggle}
+            />
+          </div>
         </section>
 
         {/* Middle Ticker & Quick Controls Strip */}
