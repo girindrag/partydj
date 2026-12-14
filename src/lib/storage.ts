@@ -9,6 +9,7 @@ const K = {
   volume: PREFIX + 'volume',
   installed: PREFIX + 'installed',
   freePlays: PREFIX + 'free_plays',
+  loginPromptSeen: PREFIX + 'login_prompt_seen',
 }
 
 function read<T>(key: string, fallback: T): T {
@@ -123,6 +124,14 @@ export function incrementFreePlays(): number {
   const next = getFreePlaysUsed() + 1
   write(K.freePlays, next)
   return next
+}
+
+export function hasSeenLoginPrompt(): boolean {
+  return read<boolean>(K.loginPromptSeen, false)
+}
+
+export function markLoginPromptSeen() {
+  write(K.loginPromptSeen, true)
 }
 
 export function uid(): string {

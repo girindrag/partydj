@@ -22,6 +22,7 @@ interface YTPlayer {
   getCurrentTime(): number
   getDuration(): number
   getPlayerState(): number
+  getVideoData?(): { video_id?: string; title?: string }
   setVolume(volume: number): void
   destroy(): void
 }
@@ -51,6 +52,7 @@ interface Deck {
   item: SetItem | null
   fadeToken: number
   startedAt: number
+  adRetried: boolean
 }
 
 type SnapshotListener = (s: EngineSnapshot) => void
@@ -122,6 +124,9 @@ export class PlayerEngine {
   private failures = 0
   private snapAt = 0
   private tapTimer: number | null = null
+  private tapUnlocked = false
+  private tapPromptShown = false
+  private queueVideoIds = new Set<string>()
   private destroyed = false
 
   constructor(host: HTMLElement, opts: { onFinish?: () => void; volume?: number } = {}) {
@@ -147,6 +152,7 @@ export class PlayerEngine {
       item: null,
       fadeToken: 0,
       startedAt: 0,
+      adRetried: false,
     }
   }
 
@@ -215,6 +221,7 @@ export class PlayerEngine {
       }
       try {
         deck.player = new YT.Player(mount, {
+          host: 'https://www.youtube-nocookie.com',
           width: '320',
           height: '180',
           videoId,
@@ -251,6 +258,7 @@ export class PlayerEngine {
     if (!player) throw new Error('unavailable')
     deck.item = item
     const changed = deck.cueId !== item.song.id
+    if (changed) deck.adRetried = false
     const videoId = item.song.yt[deck.source] ?? item.song.yt[0]
     deck.cueId = item.song.id
     if (changed) {
@@ -268,21 +276,86 @@ export class PlayerEngine {
 
   private armTapTimer(deck: Deck) {
     if (this.tapTimer) window.clearTimeout(this.tapTimer)
+    if (this.tapUnlocked || this.tapPromptShown) return
     this.tapTimer = window.setTimeout(() => {
       if (this.destroyed) return
       if (deck !== this.decks[this.active]) return
       if (this.finished || this.paused) return
+      if (this.tapUnlocked || this.tapPromptShown) return
       if (!deck.playing) {
+        this.tapPromptShown = true
         this.needsTap = true
         this.emit(true)
       }
-    }, 7000)
+    }, 9000)
+  }
+
+  private isPlayingAd(deck: Deck): boolean {
+    const player = deck.player
+    const item = deck.item
+    if (!player || !item) return false
+    const expectedVid = item.song.yt[deck.source] ?? item.song.yt[0]
+    try {
+      const vid = player.getVideoData?.()?.video_id
+      if (vid && vid !== expectedVid && !this.queueVideoIds.has(vid)) {
+        return true
+      }
+      const ytDur = player.getDuration?.() || 0
+      const pos = player.getCurrentTime?.() || 0
+      const expectedDur = item.song.duration || 120
+      if (
+        !this.crossfading &&
+        ytDur > 0 &&
+        ytDur <= Math.min(62, expectedDur * 0.55) &&
+        Date.now() - deck.startedAt > 600 &&
+        pos < ytDur + 1
+      ) {
+        return true
+      }
+    } catch {
+      /* ignore API read errors during transition */
+    }
+    return false
+  }
+
+  private handleAdDetected(deck: Deck) {
+    const item = deck.item
+    if (!item) return
+    this.setDeckVolume(deck, 0)
+    deck.playing = false
+    if (!deck.adRetried) {
+      deck.adRetried = true
+      deck.startedAt = Date.now()
+      const nextSource = deck.source + 1 < item.song.yt.length ? deck.source + 1 : deck.source
+      deck.source = nextSource
+      const vid = item.song.yt[nextSource] ?? item.song.yt[0]
+      try {
+        deck.player?.loadVideoById({ videoId: vid, startSeconds: Math.max(0, item.start) })
+        return
+      } catch {
+        /* fall through to skip */
+      }
+    }
+    this.error = `Skipped ad on “${item.song.title}”.`
+    if (deck === this.decks[this.active]) {
+      if (this.index + 1 < this.queue.length) void this.advance(true)
+      else this.finish()
+    } else if (this.index + 1 < this.queue.length) {
+      this.queue.splice(this.index + 1, 1)
+      this.preloadNext()
+    }
+    this.emit(true)
   }
 
   private onStateChange(deck: Deck, state: number) {
     if (this.destroyed) return
     if (state === 1) {
+      if (this.isPlayingAd(deck)) {
+        this.handleAdDetected(deck)
+        return
+      }
       deck.playing = true
+      this.tapUnlocked = true
       this.needsTap = false
       this.failures = 0
       this.emit(true)
@@ -424,6 +497,7 @@ export class PlayerEngine {
 
   async start(queue: SetItem[], index = 0): Promise<void> {
     this.queue = queue
+    this.queueVideoIds = new Set(queue.flatMap((q) => q.song.yt))
     this.index = Math.max(0, Math.min(index, queue.length - 1))
     this.active = 0
     this.started = true
@@ -453,6 +527,7 @@ export class PlayerEngine {
 
   async replaceQueue(queue: SetItem[], index = 0) {
     this.queue = queue
+    this.queueVideoIds = new Set(queue.flatMap((q) => q.song.yt))
     this.finished = false
     this.paused = false
     this.started = true
@@ -484,6 +559,10 @@ export class PlayerEngine {
     const deck = this.decks[this.active]
     const item = this.queue[this.index]
     if (!deck.player || !item) return
+    if (this.isPlayingAd(deck)) {
+      this.handleAdDetected(deck)
+      return
+    }
     let pos = 0
     try {
       pos = deck.player.getCurrentTime() || 0
@@ -632,6 +711,7 @@ export class PlayerEngine {
   }
 
   resume() {
+    this.tapUnlocked = true
     this.needsTap = false
     this.paused = false
     this.error = null
@@ -641,12 +721,13 @@ export class PlayerEngine {
     } catch {
       /* noop */
     }
-    this.armTapTimer(deck)
     this.emit(true)
   }
 
   toggle() {
     if (this.finished) return
+    this.tapUnlocked = true
+    this.needsTap = false
     if (this.paused) this.resume()
     else this.pause()
   }
@@ -684,11 +765,13 @@ export class PlayerEngine {
   }
 
   next() {
+    this.tapUnlocked = true
     if (this.index + 1 < this.queue.length) void this.jumpTo(this.index + 1)
     else this.finish()
   }
 
   retry() {
+    this.tapUnlocked = true
     this.error = null
     this.needsTap = false
     this.finished = false
@@ -699,6 +782,7 @@ export class PlayerEngine {
   }
 
   prev() {
+    this.tapUnlocked = true
     const item = this.queue[this.index]
     if (item && this.position > item.start + 8) {
       this.seek(item.start)

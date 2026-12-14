@@ -10,8 +10,10 @@ import {
   getHistory,
   getResume,
   getSavedSets,
+  hasSeenLoginPrompt,
   incrementFreePlays,
   loadAnswers,
+  markLoginPromptSeen,
   pushHistory,
   removeSavedSet,
   saveAnswers,
@@ -66,7 +68,7 @@ export default function App() {
   const booted = useRef(false)
   const [tvMode] = useState(() => detectTv())
   const [user, setUser] = useState<User | null>(null)
-  const [guestPassed, setGuestPassed] = useState(false)
+  const [guestPassed, setGuestPassed] = useState(() => hasSeenLoginPrompt())
   const [pendingLaunch, setPendingLaunch] = useState<{ items: SetItem[]; a: Answers; index: number } | null>(null)
   const [loginAfterFree, setLoginAfterFree] = useState(false)
 
@@ -232,8 +234,9 @@ export default function App() {
         notify('That set has no playable songs.')
         return
       }
-      // Web only: 1st play is free; subsequent plays prompt optional login (not compulsory)
+      // Web only: 1st play is free; subsequent plays prompt optional login once (not compulsory)
       if (!tvMode && !user && !guestPassed && getFreePlaysUsed() >= 1) {
+        markLoginPromptSeen()
         setPendingLaunch({ items, a, index })
         setLoginAfterFree(true)
         setSheet('login')
@@ -518,6 +521,7 @@ export default function App() {
         <LoginSheet
           afterFirstSet={loginAfterFree}
           onContinueGuest={() => {
+            markLoginPromptSeen()
             setGuestPassed(true)
             setSheet(null)
             if (pendingLaunch) {
@@ -527,6 +531,8 @@ export default function App() {
             }
           }}
           onSignedIn={() => {
+            markLoginPromptSeen()
+            setGuestPassed(true)
             setSheet(null)
             notify('Signed in.')
             if (pendingLaunch) {
@@ -536,6 +542,8 @@ export default function App() {
             }
           }}
           onClose={() => {
+            markLoginPromptSeen()
+            setGuestPassed(true)
             setPendingLaunch(null)
             setSheet(null)
           }}
