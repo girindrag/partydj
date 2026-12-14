@@ -45,15 +45,24 @@ export function LoginSheet({ afterFirstSet, onContinueGuest, onSignedIn, onClose
   const [err, setErr] = useState<string | null>(null)
 
   const handleGoogle = async () => {
+    if (busy) return
     setErr(null)
     setBusy(true)
+    // Guard against browser popup hang leaving the button permanently disabled
+    const safetyReset = window.setTimeout(() => setBusy(false), 10000)
     try {
       const user = await signInWithGoogle()
       if (user) onSignedIn()
     } catch (e: unknown) {
-      const msg = (e as { message?: string })?.message ?? 'Could not sign in right now.'
-      setErr(msg)
+      const code = (e as { code?: string })?.code ?? ''
+      if (code === 'auth/popup-closed-by-user' || code === 'auth/cancelled-popup-request') {
+        setErr(null)
+      } else {
+        const msg = (e as { message?: string })?.message ?? 'Could not sign in right now.'
+        setErr(msg)
+      }
     } finally {
+      window.clearTimeout(safetyReset)
       setBusy(false)
     }
   }
@@ -72,6 +81,28 @@ export function LoginSheet({ afterFirstSet, onContinueGuest, onSignedIn, onClose
             : 'Sign in once with Google to unlock all 5 exclusive Pro DJ features free:'}
         </p>
 
+        {err && <div className="auth-err">{err}</div>}
+
+        {!isFirebaseConfigured && (
+          <div className="auth-err">
+            Google Sign-In is waiting for Firebase config keys (see <code>ADMIN_GUIDE.md</code>). You can continue as
+            guest below.
+          </div>
+        )}
+
+        <div className="auth-actions" style={{ marginBottom: 16 }}>
+          <button type="button" className="auth-google-btn" onClick={handleGoogle} disabled={busy}>
+            <span className="auth-g-badge" aria-hidden>
+              <GoogleMark />
+            </span>
+            <span>{busy ? 'OPENING GOOGLE…' : 'CONTINUE WITH GOOGLE'}</span>
+          </button>
+
+          <button className="btn btn-ghost btn-block" onClick={onContinueGuest}>
+            Continue as guest
+          </button>
+        </div>
+
         <div className="auth-perks" aria-label="Google sign-in exclusive features">
           {PRO_PERKS.map((p) => (
             <div className="auth-perk-row" key={p.title}>
@@ -82,26 +113,6 @@ export function LoginSheet({ afterFirstSet, onContinueGuest, onSignedIn, onClose
               </div>
             </div>
           ))}
-        </div>
-
-        {err && <div className="auth-err">{err}</div>}
-
-        {!isFirebaseConfigured && (
-          <div className="auth-err">
-            Google Sign-In is waiting for Firebase config keys (see <code>ADMIN_GUIDE.md</code>). You can continue as
-            guest below.
-          </div>
-        )}
-
-        <div className="auth-actions">
-          <button className="auth-google-btn" onClick={handleGoogle} disabled={busy}>
-            <GoogleMark />
-            <span>{busy ? 'SIGNING IN…' : 'CONTINUE WITH GOOGLE'}</span>
-          </button>
-
-          <button className="btn btn-ghost btn-block" onClick={onContinueGuest}>
-            Continue as guest
-          </button>
         </div>
 
         <p className="auth-footnote">

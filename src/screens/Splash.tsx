@@ -74,7 +74,11 @@ export function Splash({
               </button>
             )}
             {showWebAuth && onAuth && (
-              <button className="pill" onClick={onAuth} style={{ gap: 7 }}>
+              <button
+                type="button"
+                className={user ? 'pill splash-auth-btn is-signed-in' : 'pill splash-auth-btn'}
+                onClick={onAuth}
+              >
                 {user ? (
                   <>
                     {user.photoURL && (
@@ -87,7 +91,10 @@ export function Splash({
                     <span>{(user.displayName || user.email || 'Signed in').split(' ')[0]}</span>
                   </>
                 ) : (
-                  <span>Sign in</span>
+                  <>
+                    <span className="splash-auth-g" aria-hidden />
+                    <span>Sign in</span>
+                  </>
                 )}
               </button>
             )}
