@@ -3341,7 +3341,11 @@ html.tv .sheet {
 
 .nx-player {
   position: relative;
-  padding: clamp(12px, 2.6vh, 28px) clamp(16px, 3.6vw, 48px) clamp(12px, 2.8vh, 28px);
+  padding:
+    calc(var(--safe-t) + clamp(12px, 2.2vh, 24px))
+    calc(env(safe-area-inset-right, 0px) + clamp(16px, 3.6vw, 48px))
+    calc(var(--safe-b) + clamp(12px, 2.4vh, 24px))
+    calc(env(safe-area-inset-left, 0px) + clamp(16px, 3.6vw, 48px));
   overflow: hidden;
   background: var(--ink);
 }
@@ -3896,6 +3900,24 @@ html.tv .sheet {
   .nx-vibe-pill,
   .nx-set-pill {
     display: none;
+  }
+
+  .nx-top {
+    gap: 8px;
+  }
+
+  .nx-top-right {
+    gap: 6px;
+  }
+
+  .nx-time-pill {
+    padding: 5px 10px;
+    font-size: 13px;
+  }
+
+  .nx-circle-btn {
+    width: 34px;
+    height: 34px;
   }
 
   .nx-stage {
