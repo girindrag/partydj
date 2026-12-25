@@ -98,13 +98,15 @@ export function Player({
 
   const item = current ?? queue[0]
   const nextItem = queue[snap.index + 1] ?? null
-  const start = item?.start ?? 0
-  const totalDur = Math.max(1, item?.song.duration || item?.end || 200)
-  const hookEnd = item
-    ? hookLengthSec !== 55
-      ? Math.min(totalDur, start + hookLengthSec)
-      : item.end
-    : 0
+  const start = snap.cutStart || item?.start || 0
+  const totalDur = Math.max(1, snap.duration || item?.song.duration || item?.end || 200)
+  const hookEnd = !playFull && snap.cutEnd > 0
+    ? snap.cutEnd
+    : item
+      ? hookLengthSec !== 55
+        ? Math.min(totalDur, start + hookLengthSec)
+        : Math.min(totalDur, item.end)
+      : 0
   const pos = snap.position
 
   const favSet = useMemo(() => new Set(favorites), [favorites])

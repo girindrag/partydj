@@ -1,4 +1,9 @@
 import type { SetItem } from '../types'
+import {
+  fetchSponsorSegments,
+  markAdFreeAudioFailed,
+  resolveAdFreeAudio,
+} from './adFreeAudio'
 
 declare global {
   interface Window {
@@ -32,6 +37,7 @@ export interface EngineSnapshot {
   position: number
   cutStart: number
   cutEnd: number
+  duration: number
   playing: boolean
   buffering: boolean
   crossfading: boolean
@@ -41,18 +47,27 @@ export interface EngineSnapshot {
 }
 
 interface Deck {
+  mode: 'audio' | 'yt'
   host: HTMLDivElement
   mount: HTMLDivElement | null
   player: YTPlayer | null
+  audio: HTMLAudioElement | null
   ready: boolean
   cueId: string | null
+  ytCueId: string | null
   source: number
   volume: number
   playing: boolean
   item: SetItem | null
+  effectiveStart: number
+  effectiveEnd: number
+  effectiveDur: number
+  sponsorSegments: Array<[number, number]>
   fadeToken: number
   startedAt: number
   adRetried: boolean
+  adSeekProbed: boolean
+  userSeeked: boolean
 }
 
 type SnapshotListener = (s: EngineSnapshot) => void
@@ -143,18 +158,27 @@ export class PlayerEngine {
     el.className = 'yt-deck'
     host.appendChild(el)
     return {
+      mode: 'yt',
       host: el,
       mount: null,
       player: null,
+      audio: null,
       ready: false,
       cueId: null,
+      ytCueId: null,
       source: 0,
       volume: 0,
       playing: false,
       item: null,
+      effectiveStart: 0,
+      effectiveEnd: 0,
+      effectiveDur: 0,
+      sponsorSegments: [],
       fadeToken: 0,
       startedAt: 0,
       adRetried: false,
+      adSeekProbed: false,
+      userSeeked: false,
     }
   }
 
@@ -166,16 +190,34 @@ export class PlayerEngine {
     }
   }
 
+  private deckStart(deck: Deck, item: SetItem): number {
+    return deck.mode === 'audio' ? deck.effectiveStart : item.start
+  }
+
+  private cutEnd(deck: Deck, item: SetItem): number {
+    const dur = (deck.mode === 'audio' ? deck.effectiveDur : item.song.duration) || item.end
+    if (this.playFull) return dur
+    const start = this.deckStart(deck, item)
+    if (this.hookDurationSec && this.hookDurationSec > 0) {
+      return Math.min(dur, start + this.hookDurationSec)
+    }
+    return deck.mode === 'audio' ? deck.effectiveEnd : item.end
+  }
+
   private snapshot(): EngineSnapshot {
+    const deck = this.decks[this.active]
     const item = this.queue[this.index]
+    const cutStart = item ? this.deckStart(deck, item) : 0
+    const cutEnd = item ? this.cutEnd(deck, item) : 0
+    const dur = item ? (deck.mode === 'audio' ? deck.effectiveDur : item.song.duration) || cutEnd : 0
     return {
       index: this.index,
       position: this.position,
-      cutStart: item?.start ?? 0,
-      cutEnd: item ? this.cutEnd(item) : 0,
-      playing: !!item && !this.paused && !this.finished && this.decks[this.active].playing,
-      buffering:
-        !!item && this.started && !this.finished && !this.paused && !this.decks[this.active].playing,
+      cutStart,
+      cutEnd,
+      duration: dur,
+      playing: !!item && !this.paused && !this.finished && deck.playing,
+      buffering: !!item && this.started && !this.finished && !this.paused && !deck.playing,
       crossfading: this.crossfading,
       needsTap: this.needsTap,
       error: this.error,
@@ -191,22 +233,104 @@ export class PlayerEngine {
     for (const fn of this.listeners) fn(snap)
   }
 
-  private cutEnd(item: SetItem): number {
-    const dur = item.song.duration || item.end
-    if (this.playFull) return dur
-    if (this.hookDurationSec && this.hookDurationSec > 0) {
-      return Math.min(dur, item.start + this.hookDurationSec)
-    }
-    return item.end
-  }
-
   /* ---------------------------------------------------------------- */
 
+  private ensureAudio(deck: Deck): HTMLAudioElement {
+    if (deck.audio) return deck.audio
+    const audio = new Audio()
+    audio.preload = 'auto'
+    audio.setAttribute('playsinline', '')
+    audio.addEventListener('playing', () => {
+      if (this.destroyed || deck.mode !== 'audio') return
+      deck.playing = true
+      this.tapUnlocked = true
+      this.needsTap = false
+      this.failures = 0
+      this.emit(true)
+    })
+    audio.addEventListener('pause', () => {
+      if (this.destroyed || deck.mode !== 'audio') return
+      deck.playing = false
+      this.emit(true)
+    })
+    audio.addEventListener('ended', () => {
+      if (this.destroyed || deck.mode !== 'audio') return
+      deck.playing = false
+      if (deck === this.decks[this.active] && !this.crossfading) {
+        if (this.index + 1 < this.queue.length) void this.advance(true)
+        else this.finish()
+      }
+    })
+    audio.addEventListener('error', () => {
+      if (this.destroyed || deck.mode !== 'audio' || !deck.item) return
+      const item = deck.item
+      markAdFreeAudioFailed(item.song.id)
+      const shouldPlay = deck === this.decks[this.active] && !this.paused
+      void this.prepareYouTube(deck, item, shouldPlay).catch(() => this.onPlayerError(deck))
+    })
+    deck.audio = audio
+    return audio
+  }
+
+  private deckPause(deck: Deck) {
+    try {
+      if (deck.audio) deck.audio.pause()
+    } catch {
+      /* noop */
+    }
+    try {
+      deck.player?.pauseVideo()
+    } catch {
+      /* noop */
+    }
+    deck.playing = false
+  }
+
+  private deckPlay(deck: Deck) {
+    if (deck.mode === 'audio' && deck.audio) {
+      deck.audio.play().catch((err: unknown) => {
+        const name = (err as { name?: string })?.name ?? ''
+        if (name === 'NotAllowedError' && !this.tapUnlocked && !this.tapPromptShown) {
+          this.tapPromptShown = true
+          this.needsTap = true
+          this.emit(true)
+        }
+      })
+      return
+    }
+    try {
+      deck.player?.playVideo()
+    } catch {
+      /* noop */
+    }
+  }
+
+  private deckSeek(deck: Deck, seconds: number) {
+    try {
+      if (deck.mode === 'audio' && deck.audio) {
+        deck.audio.currentTime = seconds
+      } else {
+        deck.player?.seekTo(seconds, true)
+      }
+    } catch {
+      /* noop */
+    }
+  }
+
+  private deckCurrentTime(deck: Deck): number {
+    try {
+      if (deck.mode === 'audio' && deck.audio) return deck.audio.currentTime || 0
+      return deck.player?.getCurrentTime() || 0
+    } catch {
+      return 0
+    }
+  }
+
   private async ensurePlayer(deck: Deck, item: SetItem): Promise<void> {
-    if (deck.player && deck.ready) return
+    if (deck.player) return
     const YT = await loadYouTubeApi()
     if (this.destroyed) return
-    if (deck.player && deck.ready) return
+    if (deck.player) return
     const videoId = item.song.yt[0]
     if (!videoId) throw new Error('No video for this song')
     const mount = document.createElement('div')
@@ -217,7 +341,6 @@ export class PlayerEngine {
       const ok = () => {
         if (done) return
         done = true
-        deck.ready = true
         resolve()
       }
       const fail = () => {
@@ -246,27 +369,141 @@ export class PlayerEngine {
           events: {
             onReady: ok,
             onStateChange: (e: { data: number }) => this.onStateChange(deck, e.data),
-            onError: () => this.onPlayerError(deck),
+            onError: () => {
+              if (deck.mode === 'yt') this.onPlayerError(deck)
+            },
           },
         })
       } catch {
         fail()
       }
-      window.setTimeout(() => {
-        if (!deck.ready) fail()
-      }, 12000)
+      window.setTimeout(() => fail(), 12000)
     })
   }
 
-  private async prepare(deck: Deck, item: SetItem, play: boolean): Promise<void> {
+  private async prepareAudio(
+    deck: Deck,
+    item: SetItem,
+    url: string,
+    source: 'studio' | 'invidious',
+    resolvedDur: number | undefined,
+    play: boolean,
+  ): Promise<void> {
+    try {
+      deck.player?.pauseVideo()
+    } catch {
+      /* noop */
+    }
+    const audio = this.ensureAudio(deck)
+    deck.mode = 'audio'
+    deck.item = item
+    deck.sponsorSegments = []
+    deck.adRetried = false
+    deck.adSeekProbed = false
+    deck.userSeeked = false
+    deck.ready = false
+
+    const baseDur = resolvedDur || item.song.duration || 200
+    const hookSpan = Math.max(30, item.end - item.start)
+    const startSec =
+      source === 'studio' && resolvedDur && item.start > 0
+        ? Math.min(
+            Math.max(0, Math.round((item.start / Math.max(1, item.song.duration || baseDur)) * baseDur * 0.65)),
+            Math.max(0, baseDur - 45),
+          )
+        : Math.min(item.start, Math.max(0, baseDur - 45))
+
+    deck.effectiveDur = baseDur
+    deck.effectiveStart = startSec
+    deck.effectiveEnd = Math.min(baseDur, startSec + hookSpan)
+    deck.cueId = item.song.id
+
+    if (audio.src !== url) {
+      await new Promise<void>((resolve, reject) => {
+        let settled = false
+        const cleanup = () => {
+          audio.removeEventListener('loadedmetadata', onMeta)
+          audio.removeEventListener('canplay', onMeta)
+          audio.removeEventListener('error', onErr)
+        }
+        const onMeta = () => {
+          if (settled) return
+          settled = true
+          cleanup()
+          window.clearTimeout(timer)
+          if (Number.isFinite(audio.duration) && audio.duration > 30) {
+            deck.effectiveDur = Math.round(audio.duration)
+            deck.effectiveEnd = Math.min(deck.effectiveDur, deck.effectiveStart + hookSpan)
+          }
+          resolve()
+        }
+        const onErr = () => {
+          if (settled) return
+          settled = true
+          cleanup()
+          window.clearTimeout(timer)
+          reject(new Error('audio-load-failed'))
+        }
+        const timer = window.setTimeout(() => onErr(), 5000)
+        audio.addEventListener('loadedmetadata', onMeta)
+        audio.addEventListener('canplay', onMeta)
+        audio.addEventListener('error', onErr)
+        audio.src = url
+        audio.load()
+      })
+    }
+
+    audio.volume = deck.volume / 100
+    try {
+      audio.currentTime = startSec
+    } catch {
+      /* noop */
+    }
+    deck.ready = true
+    if (play) {
+      deck.startedAt = Date.now()
+      this.position = startSec
+      this.deckPlay(deck)
+      this.armTapTimer(deck)
+    }
+  }
+
+  private async prepareYouTube(deck: Deck, item: SetItem, play: boolean): Promise<void> {
+    if (deck.audio) {
+      try {
+        deck.audio.pause()
+        deck.audio.removeAttribute('src')
+        deck.audio.load()
+      } catch {
+        /* noop */
+      }
+    }
+    deck.mode = 'yt'
+    deck.ready = false
     await this.ensurePlayer(deck, item)
     const player = deck.player
     if (!player) throw new Error('unavailable')
+
     deck.item = item
-    const changed = deck.cueId !== item.song.id
+    deck.effectiveStart = item.start
+    deck.effectiveEnd = item.end
+    deck.effectiveDur = item.song.duration || item.end
+    deck.sponsorSegments = []
+    deck.adSeekProbed = false
+    deck.userSeeked = false
+    const changed = deck.ytCueId !== item.song.id
     if (changed) deck.adRetried = false
     const videoId = item.song.yt[deck.source] ?? item.song.yt[0]
     deck.cueId = item.song.id
+    deck.ytCueId = item.song.id
+    deck.ready = true
+
+    if (videoId) {
+      void fetchSponsorSegments(videoId).then((segs) => {
+        if (!this.destroyed && deck.cueId === item.song.id) deck.sponsorSegments = segs
+      })
+    }
+
     if (changed) {
       if (play) player.loadVideoById({ videoId, startSeconds: Math.max(0, item.start) })
       else player.cueVideoById({ videoId, startSeconds: Math.max(0, item.start) })
@@ -276,8 +513,26 @@ export class PlayerEngine {
     }
     if (play) {
       deck.startedAt = Date.now()
+      this.position = item.start
       this.armTapTimer(deck)
     }
+  }
+
+  private async prepare(deck: Deck, item: SetItem, play: boolean): Promise<void> {
+    // Primary zero-ad path: stream verified MP4 audio directly via third-party APIs
+    if (deck.source === 0) {
+      const resolved = await resolveAdFreeAudio(item.song).catch(() => null)
+      if (this.destroyed) return
+      if (resolved) {
+        try {
+          await this.prepareAudio(deck, item, resolved.url, resolved.source, resolved.duration, play)
+          return
+        } catch {
+          markAdFreeAudioFailed(item.song.id)
+        }
+      }
+    }
+    await this.prepareYouTube(deck, item, play)
   }
 
   private armTapTimer(deck: Deck) {
@@ -297,6 +552,7 @@ export class PlayerEngine {
   }
 
   private isPlayingAd(deck: Deck): boolean {
+    if (deck.mode !== 'yt') return false
     const player = deck.player
     const item = deck.item
     if (!player || !item) return false
@@ -312,14 +568,31 @@ export class PlayerEngine {
       if (
         !this.crossfading &&
         ytDur > 0 &&
-        ytDur <= Math.min(62, expectedDur * 0.55) &&
+        ytDur <= Math.min(75, expectedDur * 0.58) &&
         Date.now() - deck.startedAt > 600 &&
         pos < ytDur + 1
       ) {
         return true
       }
+      // If startSeconds >= 12s was requested, seekTo test separates slow-seek from unskippable ad
+      if (
+        !this.crossfading &&
+        !deck.userSeeked &&
+        item.start >= 12 &&
+        Date.now() - deck.startedAt > 1400 &&
+        pos < item.start - 7
+      ) {
+        if (!deck.adSeekProbed) {
+          deck.adSeekProbed = true
+          player.seekTo(item.start, true)
+          return false
+        }
+        if (Date.now() - deck.startedAt > 2400) {
+          return true
+        }
+      }
     } catch {
-      /* ignore API read errors during transition */
+      /* ignore transition read errors */
     }
     return false
   }
@@ -331,6 +604,7 @@ export class PlayerEngine {
     deck.playing = false
     if (!deck.adRetried) {
       deck.adRetried = true
+      deck.adSeekProbed = false
       deck.startedAt = Date.now()
       const nextSource = deck.source + 1 < item.song.yt.length ? deck.source + 1 : deck.source
       deck.source = nextSource
@@ -354,7 +628,7 @@ export class PlayerEngine {
   }
 
   private onStateChange(deck: Deck, state: number) {
-    if (this.destroyed) return
+    if (this.destroyed || deck.mode !== 'yt') return
     if (state === 1) {
       if (this.isPlayingAd(deck)) {
         this.handleAdDetected(deck)
@@ -368,13 +642,11 @@ export class PlayerEngine {
     } else if (state === 0) {
       deck.playing = false
       if (Date.now() - deck.startedAt < 1500) {
-        // YouTube reported the video over before it ever started — treat it
-        // as a broken source instead of burning through the set.
         this.onPlayerError(deck)
         return
       }
       if (deck === this.decks[this.active] && !this.crossfading) {
-        if (this.index + 1 < this.queue.length) this.advance(true)
+        if (this.index + 1 < this.queue.length) void this.advance(true)
         else this.finish()
       }
     } else if (state === 2) {
@@ -393,12 +665,12 @@ export class PlayerEngine {
     if (nextSource < item.song.yt.length) {
       deck.source = nextSource
       deck.cueId = null
+      deck.ytCueId = null
       const isActive = deck === this.decks[this.active]
       this.prepare(deck, item, isActive).catch(() => this.onPlayerError(deck))
       return
     }
     if (deck !== this.decks[this.active]) {
-      // The preloaded next track is dead. Drop it and cue the one after.
       if (this.index + 1 < this.queue.length) {
         this.queue.splice(this.index + 1, 1)
         this.error = `“${item.song.title}” won’t play here. Skipping it.`
@@ -416,7 +688,7 @@ export class PlayerEngine {
       return
     }
     window.setTimeout(() => {
-      if (this.index + 1 < this.queue.length) this.advance(true)
+      if (this.index + 1 < this.queue.length) void this.advance(true)
       else this.finish()
     }, 900)
   }
@@ -425,13 +697,13 @@ export class PlayerEngine {
     const clamped = Math.max(0, Math.min(100, v))
     deck.volume = clamped
     try {
+      if (deck.audio) deck.audio.volume = clamped / 100
       deck.player?.setVolume(Math.round(clamped))
     } catch {
       /* player gone */
     }
   }
 
-  /** Fade one deck up to the master volume. Never pauses it. */
   private rampUp(deck: Deck, ms: number, onDone?: () => void) {
     const token = ++deck.fadeToken
     const start = performance.now()
@@ -447,7 +719,6 @@ export class PlayerEngine {
     step()
   }
 
-  /** Fade one deck out and pause it. */
   private fadeOut(deck: Deck, ms: number, onDone?: () => void) {
     const token = ++deck.fadeToken
     const start = performance.now()
@@ -460,19 +731,13 @@ export class PlayerEngine {
       if (t < 1) window.setTimeout(step, 55)
       else {
         this.setDeckVolume(deck, 0)
-        try {
-          deck.player?.pauseVideo()
-        } catch {
-          /* noop */
-        }
-        deck.playing = false
+        this.deckPause(deck)
         onDone?.()
       }
     }
     step()
   }
 
-  /** Crossfade two decks over `ms`. `from` is paused when the blend finishes. */
   private crossfadeVolumes(from: Deck, to: Deck, ms: number, onDone?: () => void) {
     const token = ++from.fadeToken
     const start = performance.now()
@@ -487,12 +752,7 @@ export class PlayerEngine {
       if (t < 1) window.setTimeout(step, 55)
       else {
         this.setDeckVolume(from, 0)
-        try {
-          from.player?.pauseVideo()
-        } catch {
-          /* noop */
-        }
-        from.playing = false
+        this.deckPause(from)
         onDone?.()
       }
     }
@@ -518,7 +778,7 @@ export class PlayerEngine {
     try {
       await this.prepare(deck, item, true)
     } catch {
-      this.error = 'Playback needs the internet and YouTube. Check your connection.'
+      this.error = 'Playback needs an internet connection.'
       this.needsTap = false
       this.emit(true)
       return
@@ -554,12 +814,7 @@ export class PlayerEngine {
     const nextIndex = this.index + 1
     if (nextIndex >= this.queue.length) return
     const inactive = this.decks[1 - this.active]
-    if (!inactive.player) {
-      // creation happens here so the crossfade has something to work with
-      this.prepare(inactive, this.queue[nextIndex], false).catch(() => {})
-      return
-    }
-    if (inactive.item?.song.id === this.queue[nextIndex].song.id) return
+    if (inactive.item?.song.id === this.queue[nextIndex].song.id && inactive.ready) return
     this.prepare(inactive, this.queue[nextIndex], false).catch(() => {})
   }
 
@@ -572,27 +827,34 @@ export class PlayerEngine {
     if (this.destroyed || !this.started) return
     const deck = this.decks[this.active]
     const item = this.queue[this.index]
-    if (!deck.player || !item) return
+    if (!item || !deck.ready) return
     if (this.isPlayingAd(deck)) {
       this.handleAdDetected(deck)
       return
     }
-    let pos = 0
-    try {
-      pos = deck.player.getCurrentTime() || 0
-    } catch {
-      return
-    }
+    const pos = this.deckCurrentTime(deck)
     this.position = pos
+
+    // Auto-skip SponsorBlock non-music segments on YouTube fallback
+    if (deck.mode === 'yt' && !deck.userSeeked && deck.sponsorSegments.length) {
+      for (const [s, e] of deck.sponsorSegments) {
+        if (pos >= s && pos < e - 0.5 && e < this.cutEnd(deck, item)) {
+          this.deckSeek(deck, e)
+          this.position = e
+          break
+        }
+      }
+    }
+
     if (this.crossfading || this.finished) {
       this.emit()
       return
     }
-    const end = this.cutEnd(item)
+    const end = this.cutEnd(deck, item)
     const remaining = end - pos
 
     if (remaining <= 0.4) {
-      if (this.index + 1 < this.queue.length) this.advance(true)
+      if (this.index + 1 < this.queue.length) void this.advance(true)
       else this.finish()
       return
     }
@@ -602,7 +864,7 @@ export class PlayerEngine {
     } else if (this.index + 1 < this.queue.length && remaining <= this.crossfadeSeconds) {
       if (!this.decks[1 - this.active].ready) this.preloadNext()
       if (remaining <= this.crossfadeSeconds - 0.3 && this.decks[1 - this.active].ready) {
-        this.crossfade()
+        void this.crossfade()
       }
     }
     this.emit()
@@ -655,11 +917,7 @@ export class PlayerEngine {
         window.setTimeout(fadeOut, 55)
         return
       }
-      try {
-        deck.player?.pauseVideo()
-      } catch {
-        /* noop */
-      }
+      this.deckPause(deck)
       this.position = 0
       this.prepare(deck, this.queue[nextIndex], true)
         .then(() => {
@@ -715,12 +973,7 @@ export class PlayerEngine {
 
   pause() {
     this.paused = true
-    const deck = this.decks[this.active]
-    try {
-      deck.player?.pauseVideo()
-    } catch {
-      /* noop */
-    }
+    this.deckPause(this.decks[this.active])
     this.emit(true)
   }
 
@@ -729,12 +982,7 @@ export class PlayerEngine {
     this.needsTap = false
     this.paused = false
     this.error = null
-    const deck = this.decks[this.active]
-    try {
-      deck.player?.playVideo()
-    } catch {
-      /* noop */
-    }
+    this.deckPlay(this.decks[this.active])
     this.emit(true)
   }
 
@@ -756,12 +1004,7 @@ export class PlayerEngine {
     for (const deck of this.decks) {
       deck.fadeToken++
       this.setDeckVolume(deck, 0)
-      try {
-        deck.player?.pauseVideo()
-      } catch {
-        /* noop */
-      }
-      deck.playing = false
+      this.deckPause(deck)
     }
     this.index = index
     this.active = 0
@@ -797,9 +1040,11 @@ export class PlayerEngine {
 
   prev() {
     this.tapUnlocked = true
+    const deck = this.decks[this.active]
     const item = this.queue[this.index]
-    if (item && this.position > item.start + 8) {
-      this.seek(item.start)
+    const start = item ? this.deckStart(deck, item) : 0
+    if (item && this.position > start + 8) {
+      this.seek(start)
       return
     }
     void this.jumpTo(Math.max(0, this.index - 1))
@@ -810,17 +1055,15 @@ export class PlayerEngine {
   }
 
   seek(seconds: number) {
+    const deck = this.decks[this.active]
     const item = this.queue[this.index]
     if (!item) return
-    const low = item.start
-    const high = this.cutEnd(item)
+    const low = this.playFull ? 0 : this.deckStart(deck, item)
+    const high = this.cutEnd(deck, item)
     const target = Math.max(low, Math.min(high - 0.5, seconds))
+    deck.userSeeked = true
     this.position = target
-    try {
-      this.decks[this.active].player?.seekTo(target, true)
-    } catch {
-      /* noop */
-    }
+    this.deckSeek(deck, target)
     this.emit(true)
   }
 
@@ -866,6 +1109,15 @@ export class PlayerEngine {
     if (this.tapTimer) window.clearTimeout(this.tapTimer)
     for (const deck of this.decks) {
       deck.fadeToken++
+      if (deck.audio) {
+        try {
+          deck.audio.pause()
+          deck.audio.removeAttribute('src')
+          deck.audio.load()
+        } catch {
+          /* noop */
+        }
+      }
       try {
         deck.player?.destroy()
       } catch {

@@ -9,6 +9,7 @@ const EMPTY: EngineSnapshot = {
   position: 0,
   cutStart: 0,
   cutEnd: 0,
+  duration: 0,
   playing: false,
   buffering: false,
   crossfading: false,
