@@ -506,6 +506,41 @@ export default function App() {
     [isMember, openLoginSheet, updateMemberData],
   )
 
+  const refreshSet = useCallback(() => {
+    const targetSize = user && !tvMode ? setSize : 30
+    const excludeIds = new Set([...getHistory(), ...queue.map((q) => q.song.id)])
+    const bannedIds = new Set(memberData.banned)
+    let items = buildSet(answers, {
+      excludeIds,
+      bannedIds,
+      size: targetSize,
+    })
+    if (items.length < Math.min(8, targetSize)) {
+      items = buildSet(answers, { bannedIds, size: targetSize })
+    }
+    if (!items.length) {
+      notify('No songs available to refresh right now.')
+      return
+    }
+    const ids = items.map((q) => q.song.id)
+    pushHistory(ids)
+    setQueue(items)
+    setStartAt(0)
+    setSession((s) => s + 1)
+    if (screen === 'player') {
+      const r: ResumeState = {
+        answers,
+        ids,
+        index: 0,
+        title: setTitle(answers),
+        at: Date.now(),
+      }
+      saveResume(r)
+      setResume(r)
+    }
+    notify('Refreshed with new songs.')
+  }, [answers, memberData.banned, notify, queue, screen, setSize, tvMode, user])
+
   const applyVibe = useCallback(
     (draft: Answers) => {
       const items = buildSet(draft, {
@@ -621,6 +656,7 @@ export default function App() {
           onBack={() => setScreen('build')}
           onSave={() => setSheet('sets')}
           onShare={share}
+          onRefresh={refreshSet}
         />
       )
       break
@@ -649,6 +685,7 @@ export default function App() {
           onSave={() => setSheet('sets')}
           onVibe={() => setSheet('vibe')}
           onSets={() => setSheet('sets')}
+          onRefreshSet={refreshSet}
           onProgress={handleProgress}
         />
       )

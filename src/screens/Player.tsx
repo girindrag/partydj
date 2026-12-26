@@ -24,6 +24,7 @@ import {
   PlayIcon,
   PrevIcon,
   QueueIcon,
+  RefreshIcon,
   SaveIcon,
   SlidersIcon,
   VolumeIcon,
@@ -55,6 +56,7 @@ interface PlayerProps {
   onSave: () => void
   onVibe: () => void
   onSets: () => void
+  onRefreshSet?: () => void
   onProgress?: (index: number) => void
 }
 
@@ -87,6 +89,7 @@ export function Player({
   onSave,
   onVibe,
   onSets,
+  onRefreshSet,
   onProgress,
 }: PlayerProps) {
   const player = usePlayer(queue, { autoStart, startAt, crossfadeSec, hookLengthSec, onFinish })
@@ -326,7 +329,10 @@ export function Player({
             <span className="nx-ticker-text">{statusMsg}</span>
           </div>
 
-          <div className="nx-strip-actions">
+          <div
+            className="nx-strip-actions"
+            style={{ flexWrap: 'wrap', flexShrink: 1, minWidth: 0, maxWidth: '100%' }}
+          >
             <button className="nx-pill-btn" onClick={player.prev} aria-label="Previous track">
               <PrevIcon />
               <span>PREV</span>
@@ -356,6 +362,18 @@ export function Player({
               <QueueIcon />
               <span>QUEUE</span>
             </button>
+
+            {onRefreshSet && (
+              <button
+                className="nx-pill-btn is-lime"
+                onClick={onRefreshSet}
+                aria-label="Refresh with new songs"
+                title="Refresh with new songs"
+              >
+                <RefreshIcon />
+                <span>REFRESH</span>
+              </button>
+            )}
 
             <button className="nx-pill-btn is-lime" onClick={onSets}>
               <span>SETS</span>

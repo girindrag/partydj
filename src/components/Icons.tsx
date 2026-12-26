@@ -207,3 +207,12 @@ export const ArrowUpIcon = (p: P) => (
     <path d="M12 19V5M6 11l6-6 6 6" />
   </svg>
 )
+
+export const RefreshIcon = (p: P) => (
+  <svg {...base} {...p}>
+    <path d="M3 12a9 9 0 0 1 15.36-6.36L21 8" />
+    <path d="M21 3v5h-5" />
+    <path d="M21 12a9 9 0 0 1-15.36 6.36L3 16" />
+    <path d="M8 16H3v5" />
+  </svg>
+)

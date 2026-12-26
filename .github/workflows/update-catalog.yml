@@ -9,7 +9,7 @@ on:
       per_lang:
         description: "Max new popular songs to add per language"
         required: false
-        default: "3"
+        default: "5"
 
 permissions:
   contents: write
@@ -30,7 +30,7 @@ jobs:
 
       - name: Fetch latest popular embeddable YouTube hits
         run: |
-          PER_LANG="${{ github.event.inputs.per_lang || '3' }}"
+          PER_LANG="${{ github.event.inputs.per_lang || '5' }}"
           python3 scripts/update_catalog.py --per-lang "$PER_LANG"
 
       - name: Check for catalog changes

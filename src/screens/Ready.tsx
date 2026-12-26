@@ -1,7 +1,7 @@
 import type { Answers, MegaSetSize } from '../types'
 import { setDuration, shortLanguageLabel, setTitle } from '../lib/catalog'
 import { fmtLength, fmtTime } from '../lib/format'
-import { ArrowRight, ChevronLeft, LockIcon, SaveIcon, ShareIcon, SparkIcon } from '../components/Icons'
+import { ArrowRight, ChevronLeft, LockIcon, RefreshIcon, SaveIcon, ShareIcon, SparkIcon } from '../components/Icons'
 import { BrandLogo } from '../components/BrandLogo'
 
 interface ReadyProps {
@@ -16,6 +16,7 @@ interface ReadyProps {
   onBack: () => void
   onSave: () => void
   onShare: () => void
+  onRefresh?: () => void
 }
 
 export function Ready({
@@ -30,22 +31,48 @@ export function Ready({
   onBack,
   onSave,
   onShare,
+  onRefresh,
 }: ReadyProps) {
   const total = setDuration(queue)
 
   return (
     <div className="screen ready">
-      <div className="wrap ready-wrap">
-        <header className="build-head">
-          <button className="btn btn-ghost" onClick={onBack} style={{ padding: '10px 16px', fontSize: 16 }}>
+      <div className="wrap ready-wrap" style={{ minWidth: 0, maxWidth: '100%' }}>
+        <header className="build-head" style={{ gap: 8 }}>
+          <button
+            className="btn btn-ghost"
+            onClick={onBack}
+            style={{ padding: '8px 12px', fontSize: 15, flexShrink: 0 }}
+          >
             <ChevronLeft style={{ width: 16, height: 16 }} /> Change
           </button>
           <BrandLogo size="sm" />
-          <div style={{ display: 'flex', gap: 2 }}>
-            <button className="icon-btn" onClick={onShare} aria-label="Share set">
+          <div style={{ display: 'flex', gap: 2, flexShrink: 0 }}>
+            {onRefresh && (
+              <button
+                className="icon-btn"
+                style={{ width: 34, height: 34 }}
+                onClick={onRefresh}
+                aria-label="New songs"
+                title="Refresh with new songs"
+              >
+                <RefreshIcon />
+              </button>
+            )}
+            <button
+              className="icon-btn"
+              style={{ width: 34, height: 34 }}
+              onClick={onShare}
+              aria-label="Share set"
+            >
               <ShareIcon />
             </button>
-            <button className="icon-btn" onClick={onSave} aria-label="Save set">
+            <button
+              className="icon-btn"
+              style={{ width: 34, height: 34 }}
+              onClick={onSave}
+              aria-label="Save set"
+            >
               <SaveIcon />
             </button>
           </div>
