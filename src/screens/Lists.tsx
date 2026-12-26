@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react'
 import { SONG_LISTS } from '../lib/catalog'
 import { ChevronLeft, PlayIcon, SearchIcon } from '../components/Icons'
+import { BrandLogo } from '../components/BrandLogo'
 
 interface ListsProps {
   onPlay: (sub: string) => void
@@ -22,10 +23,7 @@ export function Lists({ onPlay, onBack }: ListsProps) {
           <button className="btn btn-ghost" onClick={onBack} style={{ padding: '10px 16px', fontSize: 16 }}>
             <ChevronLeft style={{ width: 16, height: 16 }} /> Back
           </button>
-          <div className="brand-lockup">
-            <span className="brand-dot" />
-            PARTY DJ
-          </div>
+          <BrandLogo size="sm" />
         </header>
 
         <div className="build-body" style={{ justifyContent: 'flex-start', paddingTop: 34 }}>

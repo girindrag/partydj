@@ -10,6 +10,7 @@ import {
   LANGUAGES,
 } from '../lib/catalog'
 import { ArrowRight, BarsIcon, CheckIcon, ChevronLeft, CloseIcon, PeopleIcon, SearchIcon } from '../components/Icons'
+import { BrandLogo } from '../components/BrandLogo'
 
 interface BuilderProps {
   initial: Answers
@@ -93,10 +94,7 @@ export function Builder({ initial, onSubmit, onClose }: BuilderProps) {
     <div className="screen">
       <div className="wrap" style={{ display: 'flex', flexDirection: 'column', flex: 1 }}>
         <header className="build-head">
-          <div className="brand-lockup">
-            <span className="brand-dot" />
-            PARTY DJ
-          </div>
+          <BrandLogo size="sm" />
           <div className="steps" aria-label={`Step ${step + 1} of 4`}>
             {[0, 1, 2, 3].map((i) => (
               <span key={i} className="step-dot" data-on={i <= step} />

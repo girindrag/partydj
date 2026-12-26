@@ -24,12 +24,12 @@ const THEME_PALETTES: Record<
   { accent: string; rim0: string; rim1: string; vinyl0: string; vinyl1: string; glow: string }
 > = {
   obsidian: {
-    accent: '#d9ff3a',
-    rim0: '#35383f',
-    rim1: '#1c1e22',
-    vinyl0: '#26282c',
-    vinyl1: '#0a0b0c',
-    glow: 'rgba(217,255,58,0.28)',
+    accent: '#1ed760',
+    rim0: '#1a3328',
+    rim1: '#0f1f18',
+    vinyl0: '#14221b',
+    vinyl1: '#070f0b',
+    glow: 'rgba(30,215,96,0.3)',
   },
   gold: {
     accent: '#f5c451',
@@ -132,24 +132,24 @@ export function TurntableDeck({
         >
           <defs>
             <linearGradient id="ttPlinthTop" x1="0" y1="0" x2="1" y2="1">
-              <stop offset="0%" stopColor="#27292e" />
-              <stop offset="48%" stopColor="#16171a" />
-              <stop offset="100%" stopColor="#0a0b0d" />
+              <stop offset="0%" stopColor="#1a3328" />
+              <stop offset="48%" stopColor="#0f1f18" />
+              <stop offset="100%" stopColor="#07110d" />
             </linearGradient>
             <linearGradient id="ttPlinthFront" x1="0" y1="0" x2="1" y2="0">
-              <stop offset="0%" stopColor="#131417" />
-              <stop offset="42%" stopColor="#1e2025" />
-              <stop offset="100%" stopColor="#090a0c" />
+              <stop offset="0%" stopColor="#0b1812" />
+              <stop offset="42%" stopColor="#14281f" />
+              <stop offset="100%" stopColor="#07110d" />
             </linearGradient>
             <radialGradient id="ttPlatterRim" cx="42%" cy="35%" r="65%">
               <stop offset="0%" stopColor={palette.rim0} />
               <stop offset="65%" stopColor={palette.rim1} />
-              <stop offset="100%" stopColor="#0c0d0f" />
+              <stop offset="100%" stopColor="#07110d" />
             </radialGradient>
             <radialGradient id="ttVinylMat" cx="45%" cy="38%" r="62%">
               <stop offset="0%" stopColor={palette.vinyl0} />
               <stop offset="55%" stopColor={palette.vinyl1} />
-              <stop offset="100%" stopColor="#08090b" />
+              <stop offset="100%" stopColor="#07110d" />
             </radialGradient>
             <linearGradient id="ttBrass" x1="0" y1="0" x2="1" y2="1">
               <stop offset="0%" stopColor="#fff2b8" />
@@ -157,12 +157,12 @@ export function TurntableDeck({
               <stop offset="100%" stopColor="#7a5b14" />
             </linearGradient>
             <linearGradient id="ttSheen" x1="0" y1="0" x2="1" y2="1">
-              <stop offset="0%" stopColor="rgba(255,255,255,0.16)" />
-              <stop offset="45%" stopColor="rgba(255,255,255,0.0)" />
-              <stop offset="100%" stopColor="rgba(255,255,255,0.09)" />
+              <stop offset="0%" stopColor="rgba(236,253,245,0.16)" />
+              <stop offset="45%" stopColor="rgba(236,253,245,0.0)" />
+              <stop offset="100%" stopColor="rgba(52,211,153,0.10)" />
             </linearGradient>
             <filter id="ttShadow" x="-15%" y="-15%" width="130%" height="140%">
-              <feDropShadow dx="0" dy="14" stdDeviation="11" floodColor="#000000" floodOpacity="0.72" />
+              <feDropShadow dx="0" dy="14" stdDeviation="11" floodColor="#040a07" floodOpacity="0.76" />
             </filter>
             <clipPath id="ttLabelClip">
               <circle cx="185" cy="144" r="34" />
@@ -171,45 +171,45 @@ export function TurntableDeck({
 
           {/* Isolation Feet (tucked flush under plinth) */}
           <g className="tt-feet">
-            <ellipse cx="76" cy="226" rx="26" ry="9" fill="#060608" />
-            <path d="M50 206 h52 v18 a26 9 0 0 1 -52 0 z" fill="#17181c" stroke="#2c2f36" strokeWidth="1" />
-            <ellipse cx="154" cy="268" rx="28" ry="10" fill="#040406" />
-            <path d="M126 248 h56 v18 a28 9.5 0 0 1 -56 0 z" fill="#1d1f24" stroke="#343840" strokeWidth="1" />
-            <ellipse cx="386" cy="204" rx="26" ry="9" fill="#050507" />
-            <path d="M360 184 h52 v18 a26 9 0 0 1 -52 0 z" fill="#18191e" stroke="#2d3038" strokeWidth="1" />
+            <ellipse cx="76" cy="226" rx="26" ry="9" fill="#040a07" />
+            <path d="M50 206 h52 v18 a26 9 0 0 1 -52 0 z" fill="#0f1f18" stroke="#1a3328" strokeWidth="1" />
+            <ellipse cx="154" cy="268" rx="28" ry="10" fill="#040a07" />
+            <path d="M126 248 h56 v18 a28 9.5 0 0 1 -56 0 z" fill="#14281f" stroke="#1a3328" strokeWidth="1" />
+            <ellipse cx="386" cy="204" rx="26" ry="9" fill="#040a07" />
+            <path d="M360 184 h52 v18 a26 9 0 0 1 -52 0 z" fill="#0f1f18" stroke="#1a3328" strokeWidth="1" />
           </g>
 
-          {/* Perspective Matte-Black Plinth */}
+          {/* Perspective Forest-Charcoal Plinth */}
           <g filter="url(#ttShadow)">
             <path
               d="M 28 130 L 28 172 Q 28 188 44 198 L 138 254 Q 158 265 182 258 L 418 186 Q 432 180 432 164 L 432 128 Z"
               fill="url(#ttPlinthFront)"
-              stroke="rgba(255,255,255,0.08)"
+              stroke="rgba(52,211,153,0.12)"
               strokeWidth="1.2"
             />
             <path
               d="M 38 120 L 236 58 Q 254 52 274 60 L 420 112 Q 438 120 422 132 L 182 210 Q 158 218 136 206 L 38 148 Q 22 136 38 120 Z"
               fill="url(#ttPlinthTop)"
-              stroke="rgba(255,255,255,0.14)"
+              stroke="rgba(52,211,153,0.22)"
               strokeWidth="1.2"
             />
           </g>
 
           {/* Drive Motor Pulley + Belt */}
           <g transform="translate(88, 110)">
-            <ellipse cx="0" cy="4" rx="22" ry="14" fill="#0d0e10" stroke="rgba(255,255,255,0.1)" strokeWidth="1" />
-            <ellipse cx="0" cy="0" rx="14" ry="8.5" fill="#1d1f24" stroke="rgba(255,255,255,0.22)" strokeWidth="1" />
+            <ellipse cx="0" cy="4" rx="22" ry="14" fill="#07110d" stroke="rgba(52,211,153,0.16)" strokeWidth="1" />
+            <ellipse cx="0" cy="0" rx="14" ry="8.5" fill="#14281f" stroke="rgba(236,253,245,0.22)" strokeWidth="1" />
             <circle cx="0" cy="-2" r="3.5" fill="url(#ttBrass)" />
           </g>
-          <path d="M 75 114 L 106 164" stroke="rgba(16,17,20,0.92)" strokeWidth="4.5" strokeLinecap="round" />
+          <path d="M 75 114 L 106 164" stroke="rgba(7,17,13,0.92)" strokeWidth="4.5" strokeLinecap="round" />
 
           {/* Platter + Tilted Spinning Vinyl Disc */}
           <g transform="translate(185, 144) scale(1, 0.72) translate(-185, -144)">
-            <ellipse cx="185" cy="156" rx="116" ry="116" fill="#0d0e11" stroke="rgba(255,255,255,0.09)" strokeWidth="1.5" />
-            <circle cx="185" cy="144" r="115" fill="url(#ttPlatterRim)" stroke="rgba(255,255,255,0.15)" strokeWidth="1.5" />
+            <ellipse cx="185" cy="156" rx="116" ry="116" fill="#07110d" stroke="rgba(52,211,153,0.14)" strokeWidth="1.5" />
+            <circle cx="185" cy="144" r="115" fill="url(#ttPlatterRim)" stroke="rgba(52,211,153,0.22)" strokeWidth="1.5" />
 
             <g className="tt-vinyl-spin">
-              <circle cx="185" cy="144" r="107" fill="url(#ttVinylMat)" stroke="rgba(255,255,255,0.06)" strokeWidth="1" />
+              <circle cx="185" cy="144" r="107" fill="url(#ttVinylMat)" stroke="rgba(52,211,153,0.1)" strokeWidth="1" />
               {[98, 90, 82, 74, 66, 58, 50, 43].map((r, idx) => (
                 <circle
                   key={r}
@@ -217,7 +217,7 @@ export function TurntableDeck({
                   cy="144"
                   r={r}
                   fill="none"
-                  stroke={idx % 2 === 0 ? 'rgba(255,255,255,0.085)' : 'rgba(255,255,255,0.04)'}
+                  stroke={idx % 2 === 0 ? 'rgba(236,253,245,0.085)' : 'rgba(52,211,153,0.05)'}
                   strokeWidth="0.95"
                   strokeDasharray={idx % 3 === 0 ? '42 18 90 12' : undefined}
                 />
@@ -225,7 +225,7 @@ export function TurntableDeck({
               <circle cx="185" cy="144" r="106" fill="url(#ttSheen)" />
 
               {/* Center Artwork Label */}
-              <circle cx="185" cy="144" r="35" fill="#131417" stroke={palette.glow} strokeWidth="1.5" />
+              <circle cx="185" cy="144" r="35" fill="#0f1f18" stroke={palette.glow} strokeWidth="1.5" />
               {thumbUrl ? (
                 <image
                   href={thumbUrl}
@@ -238,15 +238,15 @@ export function TurntableDeck({
                   opacity="0.9"
                 />
               ) : null}
-              <circle cx="185" cy="144" r="34" fill="rgba(10,11,13,0.32)" />
-              <circle cx="185" cy="144" r="14" fill="none" stroke="rgba(255,255,255,0.2)" strokeWidth="1" />
+              <circle cx="185" cy="144" r="34" fill="rgba(7,17,13,0.32)" />
+              <circle cx="185" cy="144" r="14" fill="none" stroke="rgba(236,253,245,0.2)" strokeWidth="1" />
             </g>
 
             {/* Groove Progress Ring (Replaces linear start/end bar) */}
             <path
               d={arcPath(185, 144, arcRadius, arcStartDeg, arcSweepDeg)}
               fill="none"
-              stroke="rgba(244,241,232,0.16)"
+              stroke="rgba(236,253,245,0.16)"
               strokeWidth="4.5"
               strokeLinecap="round"
             />
@@ -268,8 +268,8 @@ export function TurntableDeck({
 
           {/* Tonearm Rest Post */}
           <g transform="translate(314, 178)">
-            <ellipse cx="0" cy="4" rx="8" ry="5" fill="#0b0c0e" />
-            <rect x="-3" y="-6" width="6" height="9" rx="2" fill="#23262c" stroke="rgba(255,255,255,0.2)" strokeWidth="0.9" />
+            <ellipse cx="0" cy="4" rx="8" ry="5" fill="#07110d" />
+            <rect x="-3" y="-6" width="6" height="9" rx="2" fill="#14281f" stroke="rgba(52,211,153,0.25)" strokeWidth="0.9" />
           </g>
 
           {/* Bottom-Left Rotary Play/Pause Knob */}
@@ -287,30 +287,30 @@ export function TurntableDeck({
               }
             }}
           >
-            <ellipse cx="0" cy="11" rx="22" ry="13" fill="#08090b" />
-            <path d="M -21 0 L -21 10 A 21 12 0 0 0 21 10 L 21 0 Z" fill="#17191d" stroke="rgba(255,255,255,0.14)" strokeWidth="1" />
-            <ellipse cx="0" cy="0" rx="21" ry="12" fill="#25282e" stroke="rgba(255,255,255,0.22)" strokeWidth="1.2" />
+            <ellipse cx="0" cy="11" rx="22" ry="13" fill="#040a07" />
+            <path d="M -21 0 L -21 10 A 21 12 0 0 0 21 10 L 21 0 Z" fill="#0f1f18" stroke="rgba(52,211,153,0.18)" strokeWidth="1" />
+            <ellipse cx="0" cy="0" rx="21" ry="12" fill="#1a3328" stroke="rgba(52,211,153,0.28)" strokeWidth="1.2" />
             <g transform={`rotate(${knobAngle}) scale(1, 0.58)`}>
-              <circle cx="0" cy="-12" r="2.8" fill={playing ? palette.accent : '#f4f1e8'} />
+              <circle cx="0" cy="-12" r="2.8" fill={playing ? palette.accent : '#ecfdf5'} />
             </g>
           </g>
 
           {/* Minimalist Party DJ Deck Badge */}
           <g transform="translate(388, 122)" opacity="0.82">
             <circle cx="0" cy="0" r="10.5" fill="none" stroke={palette.glow} strokeWidth="1.3" />
-            <circle cx="0" cy="0" r="4" fill="none" stroke="rgba(244,241,232,0.75)" strokeWidth="1.2" />
+            <circle cx="0" cy="0" r="4" fill="none" stroke="rgba(236,253,245,0.75)" strokeWidth="1.2" />
             <circle cx="0" cy="0" r="1.6" fill={palette.accent} />
           </g>
 
           {/* Top-Right Tonearm Gimbal */}
           <g transform="translate(332, 80)">
-            <ellipse cx="0" cy="5" rx="30" ry="18" fill="#0c0d10" stroke="rgba(255,255,255,0.14)" strokeWidth="1" />
-            <ellipse cx="0" cy="0" rx="24" ry="14" fill="#1b1d22" stroke="rgba(255,255,255,0.22)" strokeWidth="1.2" />
+            <ellipse cx="0" cy="5" rx="30" ry="18" fill="#07110d" stroke="rgba(52,211,153,0.18)" strokeWidth="1" />
+            <ellipse cx="0" cy="0" rx="24" ry="14" fill="#0f1f18" stroke="rgba(52,211,153,0.28)" strokeWidth="1.2" />
             <g transform="rotate(-38)">
-              <rect x="-12" y="-34" width="24" height="19" rx="5" fill="#26282e" stroke="rgba(255,255,255,0.2)" strokeWidth="1" />
-              <rect x="-8" y="-17" width="16" height="8" rx="2" fill="#131417" />
+              <rect x="-12" y="-34" width="24" height="19" rx="5" fill="#1a3328" stroke="rgba(52,211,153,0.24)" strokeWidth="1" />
+              <rect x="-8" y="-17" width="16" height="8" rx="2" fill="#07110d" />
             </g>
-            <rect x="-12" y="-12" width="24" height="18" rx="4" fill="#22252b" stroke="rgba(255,255,255,0.24)" strokeWidth="1" />
+            <rect x="-12" y="-12" width="24" height="18" rx="4" fill="#14281f" stroke="rgba(52,211,153,0.3)" strokeWidth="1" />
           </g>
 
           {/* Animated Sweeping Tonearm (tracks song progress from outer groove -> inner groove) */}
@@ -324,30 +324,30 @@ export function TurntableDeck({
             <path
               d="M 334 86 C 344 114, 336 140, 314 162 L 296 178"
               fill="none"
-              stroke="rgba(0,0,0,0.55)"
+              stroke="rgba(4,10,7,0.65)"
               strokeWidth="8.5"
               strokeLinecap="round"
             />
             <path
               d="M 332 80 C 342 108, 334 134, 312 156 L 294 172"
               fill="none"
-              stroke="#2b2e35"
+              stroke="#1a3328"
               strokeWidth="7"
               strokeLinecap="round"
             />
             <path
               d="M 332 80 C 342 108, 334 134, 312 156 L 294 172"
               fill="none"
-              stroke="rgba(255,255,255,0.22)"
+              stroke="rgba(52,211,153,0.28)"
               strokeWidth="1.4"
               strokeLinecap="round"
             />
             {/* Angled Headshell & Cartridge */}
             <g transform="translate(293, 173) rotate(42)">
-              <rect x="-6.5" y="-4" width="13" height="23" rx="2.5" fill="#181a1f" stroke="rgba(255,255,255,0.28)" strokeWidth="1" />
-              <path d="M 6.5 3 L 15 0" stroke="rgba(255,255,255,0.45)" strokeWidth="1.6" strokeLinecap="round" />
+              <rect x="-6.5" y="-4" width="13" height="23" rx="2.5" fill="#0f1f18" stroke="rgba(52,211,153,0.34)" strokeWidth="1" />
+              <path d="M 6.5 3 L 15 0" stroke="rgba(236,253,245,0.45)" strokeWidth="1.6" strokeLinecap="round" />
               {playing && <circle cx="0" cy="20" r="6" fill={palette.glow} className="tt-needle-pulse" />}
-              <circle cx="0" cy="20" r="2.6" fill={playing ? palette.accent : '#9c9a92'} />
+              <circle cx="0" cy="20" r="2.6" fill={playing ? palette.accent : '#34d399'} />
             </g>
           </g>
         </svg>

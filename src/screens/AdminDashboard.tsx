@@ -11,6 +11,7 @@ import {
   type AdminUserRecord,
 } from '../lib/firebase'
 import { ChevronLeft, SearchIcon } from '../components/Icons'
+import { BrandLogo } from '../components/BrandLogo'
 
 interface AdminDashboardProps {
   user: User | null
@@ -117,10 +118,7 @@ export function AdminDashboard({ user, onBack }: AdminDashboardProps) {
           <button className="btn btn-ghost" onClick={onBack} style={{ padding: '10px 16px', fontSize: 16 }}>
             <ChevronLeft style={{ width: 16, height: 16 }} /> Back to Party DJ
           </button>
-          <div className="brand-lockup">
-            <span className="brand-dot" />
-            PARTY DJ · ADMIN
-          </div>
+          <BrandLogo size="sm" subtitle="ADMIN" />
         </header>
 
         {!isFirebaseConfigured && (

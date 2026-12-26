@@ -20,8 +20,8 @@ export default defineConfig({
         display: 'standalone',
         display_override: ['standalone', 'minimal-ui'],
         orientation: 'any',
-        background_color: '#080808',
-        theme_color: '#080808',
+        background_color: '#07110d',
+        theme_color: '#07110d',
         lang: 'en-IN',
         categories: ['music', 'entertainment', 'lifestyle'],
         icons: [

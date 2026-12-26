@@ -3,6 +3,7 @@ import type { User } from 'firebase/auth'
 import { AVAILABLE_LANGUAGES, SONGS } from '../lib/catalog'
 import { fmtAgo } from '../lib/format'
 import { ArrowRight, DownloadIcon, PlayIcon } from '../components/Icons'
+import { BrandLogo } from '../components/BrandLogo'
 import { InstallBar } from '../components/InstallBar'
 import { FullscreenButton } from '../components/FullscreenButton'
 import type { ResumeState } from '../lib/storage'
@@ -64,9 +65,7 @@ export function Splash({
     <div className="screen splash">
       <div className="wrap" style={{ display: 'flex', flexDirection: 'column', flex: 1 }}>
         <div className="splash-top">
-          <span className="eyebrow" style={{ letterSpacing: '0.24em' }}>
-            PARTY DJ
-          </span>
+          <BrandLogo size="sm" />
           <div className="splash-top-right">
             {showWebAuth && isAdmin && onAdmin && (
               <button className="pill pill-lime" onClick={onAdmin}>
@@ -107,12 +106,7 @@ export function Splash({
         </div>
 
         <div className="splash-center">
-          <h1 className="splash-mark" aria-label="Party DJ">
-            <span className="mark-party">PARTY</span>
-            <span className="mark-dj">
-              DJ<span className="mark-dot">.</span>
-            </span>
-          </h1>
+          <BrandLogo size="hero" />
           <p className="splash-tag">The room, read.</p>
           <p className={`splash-line ${visible ? '' : 'invisible'}`} aria-live="polite">
             {LINES[line]}

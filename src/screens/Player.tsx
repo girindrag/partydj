@@ -11,6 +11,7 @@ import { languageLabel, searchCatalog, setTitle, toSetItem } from '../lib/catalo
 import { fmtTime } from '../lib/format'
 import { usePlayer } from '../hooks/usePlayer'
 import { Sheet } from '../components/Sheet'
+import { BrandLogo } from '../components/BrandLogo'
 import { TurntableDeck } from '../components/TurntableDeck'
 import {
   ArrowUpIcon,
@@ -58,7 +59,7 @@ interface PlayerProps {
 }
 
 const THEME_OPTIONS: { id: TurntableTheme; label: string; swatch: string }[] = [
-  { id: 'obsidian', label: 'Obsidian Lime', swatch: '#d9ff3a' },
+  { id: 'obsidian', label: 'Spotify Emerald', swatch: '#1ed760' },
   { id: 'gold', label: '24K Gold', swatch: '#f5c451' },
   { id: 'crimson', label: 'Crimson Vinyl', swatch: '#ff4d6d' },
   { id: 'ice', label: 'Cyber Ice', swatch: '#38e8ff' },
@@ -223,7 +224,7 @@ export function Player({
         {/* Top Bar */}
         <header className="nx-top">
           <div className="nx-brand">
-            <span className="nx-brand-name">PARTY DJ</span>
+            <BrandLogo size="sm" />
             <span className="nx-set-pill">
               SET {String(snap.index + 1).padStart(2, '0')} / {String(queue.length).padStart(2, '0')}
             </span>

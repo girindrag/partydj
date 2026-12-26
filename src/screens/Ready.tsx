@@ -2,6 +2,7 @@ import type { Answers, MegaSetSize } from '../types'
 import { setDuration, shortLanguageLabel, setTitle } from '../lib/catalog'
 import { fmtLength, fmtTime } from '../lib/format'
 import { ArrowRight, ChevronLeft, LockIcon, SaveIcon, ShareIcon, SparkIcon } from '../components/Icons'
+import { BrandLogo } from '../components/BrandLogo'
 
 interface ReadyProps {
   queue: import('../types').SetItem[]
@@ -39,10 +40,7 @@ export function Ready({
           <button className="btn btn-ghost" onClick={onBack} style={{ padding: '10px 16px', fontSize: 16 }}>
             <ChevronLeft style={{ width: 16, height: 16 }} /> Change
           </button>
-          <div className="brand-lockup">
-            <span className="brand-dot" />
-            PARTY DJ
-          </div>
+          <BrandLogo size="sm" />
           <div style={{ display: 'flex', gap: 2 }}>
             <button className="icon-btn" onClick={onShare} aria-label="Share set">
               <ShareIcon />
